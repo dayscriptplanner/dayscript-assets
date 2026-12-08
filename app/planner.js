@@ -459,12 +459,18 @@ document.addEventListener("visibilitychange",function(){if(document.visibilitySt
 window.applyPlannerState=function(st){if(!st||typeof st!=="object")return;var kv=S.view,kc=S.cursor;S=Object.assign(blank(),st);if(kv){S.view=kv;S.cursor=kc}S._sug=null;S._confirm=false;S._clearInk=false;S._q="";S._delList=null;S._todoOpen=false;save({fromSync:true});persist();render()};
 window.getPlannerState=function(){return S};
 window.addEventListener("dayscript-sync-ready",function(){
+  /* config.js is a module script and can finish loading after sync.js does: wait for it rather than silently leaving sync off */
+  if(!window.DAYSCRIPT_CONFIG&&document.readyState!=="complete"){window.addEventListener("load",startSync);return}
+  startSync();
+});
+function startSync(){
+  if(window.sync)return;
   var cfg=window.DAYSCRIPT_CONFIG;if(!cfg||!/^https:\/\/[a-z0-9-]+\.supabase\.co/.test(cfg.SUPABASE_URL||"")||/paste-anon-key/.test(cfg.SUPABASE_ANON_KEY||""))return;
   var ui=null;
   window.sync=createSync({supabaseUrl:cfg.SUPABASE_URL,supabaseAnonKey:cfg.SUPABASE_ANON_KEY,getState:window.getPlannerState,applyState:window.applyPlannerState,pollMs:5000,
     onStatus:function(st,d){if(ui)ui.onStatus(st,d);if(st==="conflict-resolved"&&d&&d.outcome==="server-won"&&ui)ui.say("updated from your other device")}});
   function mount(){var a=document.getElementById("cover-actions");if(!a||a.firstChild||!window.mountSyncUI)return;ui=mountSyncUI({sync:window.sync,anchor:a});ui.onStatus(window.sync.status)}
   mount();window.remountSync=mount;
-});
+}
 render();
 })();

@@ -378,3 +378,52 @@ test('pollMs: polls while signed in and picks up the other device', async () => 
   assert.equal(state.from, 'phone');
   assert.ok(timers.pending() >= 1, 'next poll is scheduled');
 });
+
+// ---------------------------------------------------------------------------
+// First sign-in on a device (needs a storage to remember the link)
+// ---------------------------------------------------------------------------
+function fakeStorage(init = {}) {
+  const m = new Map(Object.entries(init));
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, _m: m };
+}
+function linkHarness(fakeOpts, local, storage) {
+  const sb = fakeSupabase(fakeOpts);
+  let state = local;
+  const applied = [];
+  const sync = createSync({
+    supabaseUrl: 'https://x.supabase.co', supabaseAnonKey: 'anon',
+    getState: () => state, applyState: (s) => { applied.push(s); state = s; },
+    _deps: { createClient: () => sb.client, storage, target: null, winTarget: null },
+  });
+  return { sb, sync, applied, get state() { return state; } };
+}
+const tick = () => new Promise((r) => setImmediate(r));
+
+test('first link: a new device with NEWER sample pages does not overwrite the account planner', async () => {
+  const server = { user_id: USER.id, state: { todo: ['real'], meta: { updatedAt: '2026-12-01T00:00:00.000Z' } }, updated_at: '2026-12-01T00:00:00.000Z', version: 7 };
+  const storage = fakeStorage();
+  const h = linkHarness({ row: server }, { todo: ['sample'], meta: { updatedAt: '2026-12-08T00:00:00.000Z' } }, storage);
+  await h.sync.ready; h.sb.signIn(); await tick(); await tick();
+  assert.deepEqual(h.state.todo, ['real']);
+  assert.deepEqual(h.sb.db.row.state.todo, ['real']);
+  assert.equal(h.sb.calls.filter((c) => c.op === 'update').length, 0);
+  assert.ok(storage.getItem('dayscript.linked.' + USER.id));
+  assert.deepEqual(JSON.parse(storage.getItem('dayscript.backup.beforeSync')).state.todo, ['sample']);
+});
+
+test('already linked device: newer local still pushes (offline edits survive a reload)', async () => {
+  const server = { user_id: USER.id, state: { todo: ['old'], meta: { updatedAt: '2026-12-01T00:00:00.000Z' } }, updated_at: '2026-12-01T00:00:00.000Z', version: 7 };
+  const storage = fakeStorage({ ['dayscript.linked.' + USER.id]: 'x' });
+  const h = linkHarness({ row: server }, { todo: ['new'], meta: { updatedAt: '2026-12-08T00:00:00.000Z' } }, storage);
+  await h.sync.ready; h.sb.signIn(); await tick(); await tick();
+  assert.deepEqual(h.sb.db.row.state.todo, ['new']);
+  assert.equal(h.applied.length, 0);
+});
+
+test('first link with no account planner yet: local pages become the account planner', async () => {
+  const storage = fakeStorage();
+  const h = linkHarness({}, { todo: ['mine'], meta: { updatedAt: '2026-12-08T00:00:00.000Z' } }, storage);
+  await h.sync.ready; h.sb.signIn(); await tick(); await tick();
+  assert.deepEqual(h.sb.db.row.state.todo, ['mine']);
+  assert.ok(storage.getItem('dayscript.linked.' + USER.id));
+});

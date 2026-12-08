@@ -94,10 +94,22 @@
       e.preventDefault();
       const v = email.value.trim(); if (!v) { email.focus(); return; }
       sendBtn.disabled = true; msg.textContent = 'sending…';
-      try { await sync.signInWithEmail(v); msg.textContent = 'check your email — the link signs you in here.'; }
+      try { await sync.signInWithEmail(v); sentTo = v; codeForm.style.display = ''; msg.textContent = 'check your email — type the code from it here, or tap the link.'; code.focus(); }
       catch (err) { msg.textContent = friendly(err); }
       finally { sendBtn.disabled = false; }
     } }, [email, sendBtn]);
+
+    let sentTo = '';
+    const code = el('input', { type: 'text', placeholder: 'code from the email', autocomplete: 'one-time-code', inputmode: 'numeric', maxlength: '10', 'aria-label': 'Sign-in code' });
+    const codeBtn = el('button', { class: 'ds-btn ink', type: 'submit', text: 'sign in' });
+    const codeForm = el('form', { class: 'ds-field', style: 'display:none', onsubmit: async (e) => {
+      e.preventDefault();
+      const c = code.value.trim(); if (!c || !sentTo) { code.focus(); return; }
+      codeBtn.disabled = true; msg.textContent = 'signing in…';
+      try { await sync.verifyEmailCode(sentTo, c); code.value = ''; codeForm.style.display = 'none'; msg.textContent = 'signed in. your pages sync across devices.'; refresh(); }
+      catch (err) { msg.textContent = /expired|invalid/i.test((err && err.message) || '') ? "that code didn't match or has expired — ask for a new one." : friendly(err); }
+      finally { codeBtn.disabled = false; }
+    } }, [code, codeBtn]);
 
     const googleBtn = el('button', { class: 'ds-btn line', type: 'button', text: 'continue with google', onclick: () => oauth('google') });
     const appleBtn = el('button', { class: 'ds-btn line', type: 'button', text: 'continue with apple', onclick: () => oauth('apple') });
@@ -112,6 +124,7 @@
     const signedOutView = el('div', { style: 'display:grid;gap:12px' }, [
       el('p', { text: 'Sign in once and your pages follow you — iPad, phone, laptop. Nothing leaves this device until you do.' }),
       form,
+      codeForm,
       el('div', { class: 'ds-or', text: 'or' }),
       el('div', { class: 'ds-row' }, apple ? [googleBtn, appleBtn] : [googleBtn]),
     ]);

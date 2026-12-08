@@ -19,6 +19,8 @@
  * Rules the module follows (see dayscript-app-architecture.md):
  *   - Local autosave stays the source of truth; the server is a mirror.
  *   - Newer-wins on `state.meta.updatedAt` vs the server row's `updated_at`.
+ *   - Exception: the first time a device signs in to an account that already has a
+ *     planner, the account's planner wins (the device's old pages are backed up locally).
  *   - Pushes are debounced (1.5 s) and use `version` for optimistic concurrency:
  *     `update … where user_id = me and version = <seen>`. 0 rows affected means
  *     another device wrote first → pull, newer-wins, re-push once.
@@ -81,7 +83,7 @@ function isNetworkError(err) {
  * @param {number}   [opts.pollMs=0]          while the page is visible, look for another device's writes this often (0 = off)
  * @param {string}   [opts.aiFunction='ai']   edge function name
  * @param {string}   [opts.redirectTo]        where magic links / OAuth land (default: current page)
- * @param {object}   [opts._deps]             test hooks: { createClient, fetch, now, setTimeout, clearTimeout, target }
+ * @param {object}   [opts._deps]             test hooks: { createClient, fetch, now, setTimeout, clearTimeout, target, storage }
  */
 export function createSync(opts) {
   const {
@@ -109,6 +111,21 @@ export function createSync(opts) {
   const target = _deps.target ?? (typeof document !== 'undefined' ? document : null);
   const winTarget = _deps.winTarget ?? (typeof window !== 'undefined' ? window : null);
   const rawFetch = _deps.fetch ?? ((...a) => globalThis.fetch(...a));
+  // Remembers which accounts this device has already been linked to (see pullAndReconcile).
+  const storage = _deps.storage ?? (() => { try { return globalThis.localStorage ?? null; } catch { return null; } })();
+  const linkKey = () => 'dayscript.linked.' + session.user.id;
+  function isLinked() {
+    if (!storage) return true; // nowhere to remember it → keep plain newer-wins
+    try { return !!storage.getItem(linkKey()); } catch { return true; }
+  }
+  function markLinked() { try { storage?.setItem(linkKey(), new Date(now()).toISOString()); } catch { /* private mode */ } }
+  function backupLocal(state) {
+    try {
+      storage?.setItem('dayscript.backup.beforeSync', JSON.stringify(
+        { at: new Date(now()).toISOString(), state },
+        (k, v) => (k.charAt(0) === '_' ? undefined : v)));
+    } catch { /* storage full: the account copy still wins */ }
+  }
 
   let client = null;
   let session = null;
@@ -217,12 +234,26 @@ export function createSync(opts) {
       if (!row) {
         localVersion = await insertRow(local);
         dirty = false;
+        markLinked();
         setStatus('synced', { reason, outcome: 'created', version: localVersion });
         return 'created';
       }
       const serverTs = tsOf(row.updated_at);
       const localTs = tsOf(localUpdatedAt(local));
       localVersion = row.version;
+
+      if (!isLinked()) {
+        // First time this device signs in to an account that already has a planner:
+        // the account's planner wins, whatever the clocks say. Otherwise a new device's
+        // sample pages (stamped "now" by the first tap) would overwrite the real planner.
+        // What was on this device is kept in localStorage as a one-off backup.
+        backupLocal(local);
+        applyState(row.state);
+        dirty = false;
+        markLinked();
+        setStatus('synced', { reason, outcome: 'applied-server', firstLink: true, version: localVersion });
+        return 'applied-server';
+      }
 
       if (serverTs > localTs) {
         applyState(row.state);
@@ -388,6 +419,17 @@ export function createSync(opts) {
     return true;
   }
 
+  // The email also carries a 6-digit code. Typing it signs in right here, which works even
+  // when the link would open in a different browser (home-screen app, DuckDuckGo, in-app mail).
+  async function verifyEmailCode(email, code) {
+    await ready;
+    const token = String(code ?? '').replace(/\D/g, '');
+    if (token.length < 6 || token.length > 10) throw new Error('enter the code from the email');
+    const { error } = await client.auth.verifyOtp({ email, token, type: 'email' });
+    if (error) throw error;
+    return true;
+  }
+
   async function signInWithOAuth(provider) {
     await ready;
     if (provider !== 'apple' && provider !== 'google') throw new Error('provider must be "apple" or "google"');
@@ -446,6 +488,7 @@ export function createSync(opts) {
   return {
     ready,
     signInWithEmail,
+    verifyEmailCode,
     signInWithOAuth,
     signOut,
     user,
