@@ -33,13 +33,14 @@
   @media (min-width: 520px) { .ds-sheet-bg { align-items: center } .ds-sheet { border-radius: 14px } }
   .ds-sheet h2 { font-family: "Playfair Display", Georgia, serif; font-style: italic; font-weight: 600; font-size: 22px; margin: 0; }
   .ds-sheet p { margin: 0; color: #7A7466; font-size: 14px; line-height: 1.45; }
-  .ds-field { display: flex; gap: 8px; }
+  .ds-field { display: flex; gap: 10px; align-items: center; margin: 2px 0; }
+  .ds-field input:focus { outline: none; border-bottom: 2px solid #26324B; padding-bottom: 9px; }
   .ds-field input { flex: 1; min-width: 0; font: inherit; font-size: 15px; padding: 10px 0; border: 0; border-bottom: 1px solid #B5713D; background: transparent; color: #26324B; }
   .ds-field input::placeholder { color: #B4AD9E; font-style: italic; }
   .ds-btn { font: inherit; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; border: 0; border-radius: 99px; padding: 10px 16px; cursor: pointer; }
-  .ds-btn.ink { background: #26324B; color: #F7F3EA; }
-  .ds-btn.copper { background: #B5713D; color: #F7F3EA; }
-  .ds-btn.line { background: transparent; color: #B5713D; box-shadow: inset 0 0 0 1px #B5713D; }
+  .ds-btn.ds-ink { background: #26324B; color: #F7F3EA; }
+  .ds-btn.ds-copper { background: #B5713D; color: #F7F3EA; }
+  .ds-btn.ds-line { background: transparent; color: #B5713D; box-shadow: inset 0 0 0 1px #B5713D; }
   .ds-btn:disabled { opacity: .5; cursor: default; }
   .ds-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .ds-or { text-align: center; color: #B4AD9E; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; }
@@ -89,7 +90,7 @@
     // --- sheet
     const msg = el('div', { class: 'ds-msg', role: 'status', 'aria-live': 'polite' });
     const email = el('input', { type: 'email', placeholder: 'your email', autocomplete: 'email', inputmode: 'email', 'aria-label': 'Email address' });
-    const sendBtn = el('button', { class: 'ds-btn copper', type: 'submit', text: 'email me a link' });
+    const sendBtn = el('button', { class: 'ds-btn ds-copper', type: 'submit', text: 'email me a link' });
     const form = el('form', { class: 'ds-field', onsubmit: async (e) => {
       e.preventDefault();
       const v = email.value.trim(); if (!v) { email.focus(); return; }
@@ -101,7 +102,7 @@
 
     let sentTo = '';
     const code = el('input', { type: 'text', placeholder: 'code from the email', autocomplete: 'one-time-code', inputmode: 'numeric', maxlength: '10', 'aria-label': 'Sign-in code' });
-    const codeBtn = el('button', { class: 'ds-btn ink', type: 'submit', text: 'sign in' });
+    const codeBtn = el('button', { class: 'ds-btn ds-ink', type: 'submit', text: 'sign in' });
     const codeForm = el('form', { class: 'ds-field', style: 'display:none', onsubmit: async (e) => {
       e.preventDefault();
       const c = code.value.trim(); if (!c || !sentTo) { code.focus(); return; }
@@ -111,15 +112,15 @@
       finally { codeBtn.disabled = false; }
     } }, [code, codeBtn]);
 
-    const googleBtn = el('button', { class: 'ds-btn line', type: 'button', text: 'continue with google', onclick: () => oauth('google') });
-    const appleBtn = el('button', { class: 'ds-btn line', type: 'button', text: 'continue with apple', onclick: () => oauth('apple') });
-    const signOutBtn = el('button', { class: 'ds-btn ink', type: 'button', text: 'sign out', onclick: async () => {
+    const googleBtn = el('button', { class: 'ds-btn ds-line', type: 'button', text: 'continue with google', onclick: () => oauth('google') });
+    const appleBtn = el('button', { class: 'ds-btn ds-line', type: 'button', text: 'continue with apple', onclick: () => oauth('apple') });
+    const signOutBtn = el('button', { class: 'ds-btn ds-ink', type: 'button', text: 'sign out', onclick: async () => {
       signOutBtn.disabled = true; msg.textContent = 'saving, then signing out…';
       try { await sync.signOut(); msg.textContent = 'signed out. your pages stay on this device.'; refresh(); }
       catch (err) { msg.textContent = friendly(err); }
       finally { signOutBtn.disabled = false; }
     } });
-    const closeBtn = el('button', { class: 'ds-btn line', type: 'button', text: 'close', onclick: close });
+    const closeBtn = el('button', { class: 'ds-btn ds-line', type: 'button', text: 'close', onclick: close });
 
     const signedOutView = el('div', { style: 'display:grid;gap:12px' }, [
       el('p', { text: 'Sign in once and your pages follow you — iPad, phone, laptop. Nothing leaves this device until you do.' }),
