@@ -262,6 +262,8 @@ V.day=function(){
   var three=wk.willdo.map(function(l,i){return l.t?'<label class="bp-line'+(l.done?" done":"")+'"><input type="checkbox" class="box" aria-label="done" data-act="toggle" data-path="weeks.'+w+'.willdo.'+i+'.done" '+(l.done?"checked":"")+'><span>'+esc(l.t)+'</span></label>':""}).join("");
   var bigger='<div class="sage bp"><div><div class="lbl">this month’s goal</div>'+(mo.goal?'<button class="bp-goal" data-act="month" data-k="'+k+'">'+esc(mo.goal)+'</button>':'<button class="bp-set" data-act="month" data-k="'+k+'">set one →</button>')+'</div>'+
     '<div><div class="lbl">this week, i will get done</div>'+(three||'<button class="bp-set" data-act="day" data-d="'+c+'" data-to="week">pick this week’s three →</button>')+'</div></div>';
+  /* nothing set yet: one quiet line instead of a box of prompts */
+  if(!mo.goal&&!three)bigger='<p class="bp-quiet">the bigger picture: <button data-act="month" data-k="'+k+'">set a goal for the month</button> · <button data-act="day" data-d="'+c+'" data-to="week">pick three things for the week</button></p>';
   var lo=c===REAL_TODAY?leftovers():[],loHTML="";
   if(lo.length){loHTML='<div class="lo"><button class="lo-btn" data-act="lo-open" aria-expanded="'+(!!S._lo)+'">'+lo.length+' left over<span aria-hidden="true">'+(S._lo?" ✕":" →")+'</span></button>'+
     (S._lo?'<div class="lo-panel"><div class="row" style="justify-content:space-between;align-items:baseline"><span class="voice">not finished in the last week.</span>'+(lo.length>1?'<button class="ap-add" style="padding:0" data-act="lo-all">move all to today</button>':'')+'</div>'+
