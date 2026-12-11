@@ -291,6 +291,15 @@ textarea.grow{display:block;resize:none;overflow:hidden;font:inherit;font-size:1
   .pills{width:100%}
   body:not([data-view="cover"]):not([data-view="month"]):not([data-view="year"]):not([data-view="reread"]) .rail{display:none}
 }
+/* left over from earlier days */
+.lo{margin:2px 0 4px}
+.lo-btn{background:var(--copper);color:var(--paper);border:0;border-radius:99px;padding:9px 16px;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
+.lo-btn[aria-expanded="true"]{background:var(--ink)}
+.lo-panel{margin-top:10px;padding:12px 14px;border:1px solid var(--rule);border-radius:10px;background:var(--sheet);display:grid;gap:4px;position:relative;z-index:5}
+.lo-row{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--rule)}
+.lo-t{min-width:0;font-size:15px;line-height:1.3;display:grid;gap:2px}
+.lo-row .pill{cursor:pointer;white-space:nowrap}
+@media (max-width:420px){.lo-row{grid-template-columns:1fr 1fr}.lo-t{grid-column:1/-1}}
 </style>
 
 </head>
