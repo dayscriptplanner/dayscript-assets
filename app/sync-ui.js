@@ -34,7 +34,7 @@
   .ds-sheet h2 { font-family: "Playfair Display", Georgia, serif; font-style: italic; font-weight: 600; font-size: 22px; margin: 0; }
   .ds-sheet p { margin: 0; color: #7A7466; font-size: 14px; line-height: 1.45; }
   .ds-field { display: flex; gap: 10px; align-items: center; margin: 2px 0; }
-  .ds-field input:focus { outline: none; border-bottom: 2px solid #26324B; padding-bottom: 9px; }
+  .ds-field input:focus, .ds-field input:focus-visible { outline: none; border-bottom: 2px solid #26324B; padding-bottom: 9px; }
   .ds-field input { flex: 1; min-width: 0; font: inherit; font-size: 15px; padding: 10px 0; border: 0; border-bottom: 1px solid #B5713D; background: transparent; color: #26324B; }
   .ds-field input::placeholder { color: #B4AD9E; font-style: italic; }
   .ds-btn { font: inherit; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; border: 0; border-radius: 99px; padding: 10px 16px; cursor: pointer; }

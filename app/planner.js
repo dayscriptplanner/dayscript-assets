@@ -471,6 +471,11 @@ function startSync(){
     onStatus:function(st,d){if(ui)ui.onStatus(st,d);if(st==="conflict-resolved"&&d&&d.outcome==="server-won"&&ui)ui.say("updated from your other device")}});
   function mount(){var a=document.getElementById("cover-actions");if(!a||a.firstChild||!window.mountSyncUI)return;ui=mountSyncUI({sync:window.sync,anchor:a});ui.onStatus(window.sync.status)}
   mount();window.remountSync=mount;
+  /* opened with no connection: the sync library could not load. Planner keeps working locally; try again when back online */
+  var mine=window.sync;mine.ready.catch(function(){if(window.sync!==mine)return;window.sync=null;window.remountSync=null;if(ui&&ui.element)ui.element.remove();
+    window.addEventListener("online",function(){startSync()},{once:true})});
 }
 render();
+/* offline: the service worker keeps a copy of the app so it opens with no connection (https only) */
+if("serviceWorker" in navigator&&location.protocol==="https:"){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(e){console.warn("offline mode unavailable",e)})})}
 })();
