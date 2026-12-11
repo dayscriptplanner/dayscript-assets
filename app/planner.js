@@ -31,6 +31,14 @@ function setRange(ym){
   return ym;
 }
 setRange(ymOf(REAL_TODAY));
+/* The floating "my to-do list" is gone: whatever was on it moves into the lists page as a list called "to-do". */
+function foldTodo(){
+  var keep=(S.todo||[]).filter(function(x){return x&&(x.t||(x.ink&&x.ink.length))});S.todo=[];
+  if(!keep.length)return;S.lists=S.lists||[];
+  var L=S.lists.filter(function(l){return (l.name||"").toLowerCase()==="to-do"})[0];
+  if(!L){L={name:"to-do",items:[]};S.lists.unshift(L)}
+  L.items=(L.items||[]).filter(function(x){return x.t||(x.ink&&x.ink.length)}).concat(keep);
+}
 /* Point the calendar at this planner's own year. A planner older than twelve months rolls forward to start this month (old pages stay saved). */
 function fitRange(){
   var ym=setRange(S.start);
@@ -63,8 +71,8 @@ function seed(){
     {end:"the DayScript app has 1,000 people writing in it",ch:[{t:"landing page and waitlist live",date:"2026-10-31",done:false},{t:"phone sync working",date:"2026-11-30",done:false},{t:"app launch",date:"2026-12-31",done:false},{t:"first 100 subscribers",date:"2027-02-28",done:false},{t:"1,000 writers",date:"2027-06-30",done:false}]},
     {end:"run a 10k without stopping",ch:[]},{end:"",ch:[]}]};
   s.clearing=[{t:"renew the car registration",real:true},{t:"try the new pasta place",real:false},{t:"ask about a standing desk",real:false},{t:"fix the porch light",real:false},{t:"call about the gutters",real:false},{t:"learn calligraphy someday",real:false}];
-  s.todo=[{t:"call the pediatrician about the flu shot",done:false},{t:"return the library books",done:true},{t:"pick up stamps",done:false}];
   s.lists=[{name:"groceries",items:[{t:"oat milk",done:false},{t:"eggs",done:true},{t:"apples for lunchboxes",done:false},{t:"coffee beans",done:false}]},{name:"before the holidays",items:[{t:"order holiday cards",done:false},{t:"book the cape house for thanksgiving",done:false}]}];
+  s.lists.unshift({name:"to-do",items:[{t:"call the pediatrician about the flu shot",done:false},{t:"return the library books",done:true},{t:"pick up stamps",done:false}]});
   s.archive={books:[{t:"Four Thousand Weeks",done:true},{t:"Tomorrow, and Tomorrow, and Tomorrow",done:false}],
     money:[{t:"house fund",amt:"250",done:false},{t:"etsy sales, october",amt:"118.40",done:false},{t:"vacation jar",amt:"60",done:false}],
     trips:[{t:"thanksgiving at the cape",done:false}],projects:[{t:"dayscript website",done:false}]};
@@ -73,7 +81,7 @@ function seed(){
 var FIRST_RUN=false;try{FIRST_RUN=!localStorage.getItem(KEY)&&!localStorage.getItem("dayscript.welcomed")}catch(e){}
 function load(){try{var r=localStorage.getItem(KEY);if(r)return JSON.parse(r)}catch(e){}return seed()}
 S=load();
-S=Object.assign(blank(),S);S._sug=null;S._confirm=false;S._clearInk=false;S._q="";S._delList=null;S.lists=S.lists||[];S.todo=S.todo||[];S._todoOpen=false;if(S.view==="search")S.view="cover";fitRange();
+S=Object.assign(blank(),S);S._sug=null;S._confirm=false;S._clearInk=false;S._q="";S._delList=null;S.lists=S.lists||[];S.todo=S.todo||[];S._todoOpen=false;if(S.view==="search")S.view="cover";fitRange();foldTodo();
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(S,function(k,v){return k.charAt(0)==="_"?undefined:v}))}catch(e){}}
 var saveT;function save(o){var fromSync=o&&o.fromSync;if(!fromSync){S.meta=S.meta||{};S.meta.updatedAt=new Date().toISOString()}
   clearTimeout(saveT);saveT=setTimeout(persist,500);if(!fromSync&&window.sync)window.sync.scheduleSave()}
@@ -142,7 +150,7 @@ function renderMarks(){
   var h="";
   if(toastMsg){h+='<div class="mark">'+esc(toastMsg)+'</div>';toastMsg=""}
   ms.forEach(function(m,i){h+='<div class="mark"><span>'+esc(m.text)+'</span><span class="acts">'+(m.accept?'<button data-act="mark-ok" data-i="'+i+'">yes</button>':"")+'<button class="no" data-act="mark-no" data-i="'+i+'" aria-label="Dismiss">✕</button></span></div>'});
-  if(!h)h='<p class="quiet">'+(S.pencil?"the margin is quiet.":"pencil off.")+'</p>';
+  el.classList.toggle("empty",!h);if(!h)h='<p class="quiet">'+(S.pencil?"the margin is quiet.":"notes off.")+'</p>';
   el.innerHTML=h;el._marks=ms;
 }
 
@@ -232,8 +240,8 @@ function timeOf(t){var m=TRX.exec(t||"");if(!m)return null;var h=+m[1];if(h<1||h
 function apptMins(a){var m=/^(\d{2}):(\d{2})$/.exec(a&&a.time||"");return m?(+m[1])*60+(+m[2]):null}
 function apptLabel(a){var v=apptMins(a);if(v==null)return "";var h=Math.floor(v/60),mm=v%60,pm=h>=12,h12=h%12||12;return h12+(mm?":"+pad(mm):"")+(pm?"pm":"am")}
 function apptOrder(list){return list.map(function(a,i){return i}).sort(function(i,j){var a=apptMins(list[i]),b=apptMins(list[j]);if(a==null&&b==null)return i-j;if(a==null)return 1;if(b==null)return -1;return a-b||i-j})}
-function comingUp(from,n){var out=[];for(var i=0;i<n;i++){var d=add(from,i),x=S.days[d];if(!x)continue;x.lines=x.lines||[];x.lines.forEach(function(l){var tm=!l.done&&timeOf(l.t);if(tm)out.push({d:d,tm:tm,t:l.t.replace(TRX,"").replace(/^[\s·\-–]+|[\s·\-–]+$/g,"")||"appointment"})});
-    (x.appts||[]).forEach(function(a){var v=apptMins(a);if(v!=null&&(a.what||a.where))out.push({d:d,tm:{label:apptLabel(a),mins:v},t:(a.what||"appointment")+(a.where?" · "+a.where:"")})})}
+function comingUp(from,n,skipFirstAppts){var out=[];for(var i=0;i<n;i++){var d=add(from,i),x=S.days[d];if(!x)continue;x.lines=x.lines||[];x.lines.forEach(function(l){var tm=!l.done&&timeOf(l.t);if(tm)out.push({d:d,tm:tm,t:l.t.replace(TRX,"").replace(/^[\s·\-–]+|[\s·\-–]+$/g,"")||"appointment"})});
+    if(!(skipFirstAppts&&i===0))(x.appts||[]).forEach(function(a){var v=apptMins(a);if(v!=null&&(a.what||a.where))out.push({d:d,tm:{label:apptLabel(a),mins:v},t:(a.what||"appointment")+(a.where?" · "+a.where:"")})})}
   out.sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:a.tm.mins-b.tm.mins});return out}
 function habitTools(){
   var out="";
@@ -246,6 +254,10 @@ function habitTools(){
 V.day=function(){
   var c=S.cursor,d=day(c),dt=parse(c),k=ymOf(c);
   var lines=d.lines.map(function(l,i){return lineHTML("days."+c+".lines",l,i,"",'add')}).join("");
+  var w=mon(c),wk=week(w),mo=month(k);
+  var three=wk.willdo.map(function(l,i){return l.t?'<label class="bp-line'+(l.done?" done":"")+'"><input type="checkbox" class="box" aria-label="done" data-act="toggle" data-path="weeks.'+w+'.willdo.'+i+'.done" '+(l.done?"checked":"")+'><span>'+esc(l.t)+'</span></label>':""}).join("");
+  var bigger='<div class="sage bp"><div><div class="lbl">this month’s goal</div>'+(mo.goal?'<button class="bp-goal" data-act="month" data-k="'+k+'">'+esc(mo.goal)+'</button>':'<button class="bp-set" data-act="month" data-k="'+k+'">set one →</button>')+'</div>'+
+    '<div><div class="lbl">this week, i will get done</div>'+(three||'<button class="bp-set" data-act="day" data-d="'+c+'" data-to="week">pick this week’s three →</button>')+'</div></div>';
   var ap=apptOrder(d.appts).map(function(i){var a=d.appts[i],base="days."+c+".appts."+i;return '<div class="appt"><input type="time" class="ap-t" id="ap_'+i+'_t" value="'+esc(a.time||"")+'" data-path="'+base+'.time" aria-label="Time">'+
     '<div class="ap-w"><input type="text" id="ap_'+i+'_w" value="'+esc(a.what||"")+'" placeholder="what" data-path="'+base+'.what" aria-label="Appointment"><input type="text" class="ap-where" id="ap_'+i+'_l" value="'+esc(a.where||"")+'" placeholder="where" data-path="'+base+'.where" aria-label="Location"></div>'+
     '<button class="x" data-act="line-del" data-path="days.'+c+'.appts" data-i="'+i+'" aria-label="Remove appointment">✕</button></div>'}).join("");
@@ -253,17 +265,17 @@ V.day=function(){
   var sug=S._sug?'<div class="suggest"><div class="row"><span class="eyebrow">a draft of today</span><button class="x" style="margin-left:auto" data-act="sug-close" aria-label="Close">✕</button></div>'+
     (S._sug.length?S._sug.map(function(s,i){return '<label><input type="checkbox" class="box" data-sug="'+i+'" checked>'+esc(s)+'</label>'}).join("")+'<div class="row"><button class="btn copper" data-act="sug-add">add ticked</button></div>':'<p class="voice" style="margin:0">nothing to draft from yet. that\'s fine.</p>')+'</div>':"";
   return '<div class="stack"><div class="head dayhead"><span class="big">'+pad(dt.getDate())+'</span><div><button class="mo" data-act="month" data-k="'+k+'">'+MFULL[dt.getMonth()]+'</button><div class="lbl">'+WD[wdi(c)]+(c===TODAY?" · today":"")+'</div></div><div class="nav"><button class="arrow" data-act="dstep" data-n="-1" aria-label="Previous day">‹</button><button class="arrow" data-act="dstep" data-n="1" aria-label="Next day">›</button></div></div>'+
-   '<div><div class="eyebrow">today’s one goal</div><input class="field under" id="plot" value="'+esc(d.plot)+'" placeholder="the one thing i have to complete today" data-path="days.'+c+'.plot" aria-label="Today’s one goal"></div>'+
+   '<div><div class="eyebrow">today’s one goal</div><textarea class="field under grow" id="plot" rows="1" placeholder="the one thing i have to complete today" data-path="days.'+c+'.plot" aria-label="Today’s one goal">'+esc(d.plot)+'</textarea></div>'+bigger+
    '<div class="two"><div class="paper stack" id="paper" style="gap:6px"><div class="row" style="justify-content:space-between"><span class="musttitle">today’s must-do list</span><span class="penbar"><button class="pill ghost" data-act="pen" aria-pressed="'+pen.on+'">✎ pen '+(pen.on?"on":"off")+'</button>'+
      (pen.on?'<button class="swatch" style="background:var(--ink)" data-act="pencolor" data-c="ink" aria-label="Navy ink" aria-pressed="'+(pen.tool==="pen"&&pen.color==="ink")+'"></button><button class="swatch" style="background:var(--copper)" data-act="pencolor" data-c="copper" aria-label="Copper ink" aria-pressed="'+(pen.tool==="pen"&&pen.color==="copper")+'"></button>'+
        '<button class="pill ghost" data-act="eraser" aria-pressed="'+(pen.tool==="eraser")+'">eraser</button><button class="pill ghost" data-act="penundo"'+(d.strokes.length?'':' disabled')+'>undo</button>'+
        (S._clearInk?'<button class="pill" data-act="penclear-yes">clear all ink?</button><button class="pill ghost" data-act="penclear-no">keep</button>':'<button class="pill ghost" data-act="penclear">clear</button>'):'')+'</span></div>'+
      lines+addBar("days."+c+".lines")+
-     '<div style="min-height:150px"></div><canvas class="ink'+(pen.on?" on":"")+'" id="ink" aria-label="Handwriting area"></canvas></div>'+
+     (pen.on||d.strokes.length?'<div style="min-height:150px"></div>':'')+'<canvas class="ink'+(pen.on?" on":"")+'" id="ink" aria-label="Handwriting area"></canvas></div>'+
    '<div class="stack"><div><div class="eyebrow">schedule</div><p class="voice" style="margin:2px 0 4px">appointments, with a time and a place.</p>'+ap+
        '<button class="ap-add" data-act="appt-add" data-d="'+c+'">+ add an appointment</button></div>'+
      '<button class="btn line-btn" data-act="suggest" style="align-self:flex-start">draft my day</button>'+sug+
-     (function(){var u=comingUp(c,7);if(!u.length)return "";return '<div><div class="eyebrow">coming up</div><div class="up">'+u.slice(0,6).map(function(x){return '<button data-act="day" data-d="'+x.d+'"><span class="wd">'+(x.d===c?"today":(x.d===add(c,1)?"tomorrow":DSHORT[wdi(x.d)]+" "+parse(x.d).getDate()))+'</span><span class="tm">'+x.tm.label+'</span><span class="tx">'+esc(x.t)+'</span></button>'}).join("")+'</div></div>'})()+
+     (function(){var u=comingUp(c,7,true);if(!u.length)return "";return '<div><div class="eyebrow">coming up</div><div class="up">'+u.slice(0,6).map(function(x){return '<button data-act="day" data-d="'+x.d+'"><span class="wd">'+(x.d===c?"today":(x.d===add(c,1)?"tomorrow":DSHORT[wdi(x.d)]+" "+parse(x.d).getDate()))+'</span><span class="tm">'+x.tm.label+'</span><span class="tx">'+esc(x.t)+'</span></button>'}).join("")+'</div></div>'})()+
      '<div><div class="eyebrow">daily habits</div><p class="voice" style="margin:2px 0 8px">the small things that make me better. tap when done.</p><div class="habits">'+hb+'</div>'+habitTools()+'</div>'+
      '<div><div class="eyebrow">grateful for</div>'+d.grat.map(function(g,i){return '<div class="line"><input type="text" id="gr'+i+'" value="'+esc(g)+'" data-path="days.'+c+'.grat.'+i+'"></div>'}).join("")+'</div>'+
      '<div><div class="eyebrow">the margin</div><div class="line"><input type="text" id="dm" placeholder="today, in a word" value="'+esc(month(k).margin[dt.getDate()]||"")+'" data-path="months.'+k+'.margin.'+dt.getDate()+'"></div></div></div></div></div>';
@@ -329,9 +341,13 @@ V.clearing=function(){
 /* ---------- render ---------- */
 function render(focusId){
   var v=S.view,page=document.getElementById("page");
-  var pills=[["day","today"],["week","week"],["month","month"],["year","year"],["lists","lists"],["clearing","clearing"],["method","method"]];
-  document.getElementById("pills").innerHTML=pills.map(function(p){return '<button class="pill" data-act="view" data-v="'+p[0]+'" aria-current="'+(v===p[0]||(v==="reread"&&p[0]==="month"))+'">'+p[1]+'</button>'}).join("")+
-    '<button class="pill ghost" data-act="pencil" aria-pressed="'+S.pencil+'" title="The companion writes in pencil in the margin">pencil '+(S.pencil?"on":"off")+'</button>';
+  var prim=[["day","today"],["week","week"],["month","month"]],sec=[["year","year"],["lists","lists"],["clearing","clearing"],["method","method"],["cover","cover"]];
+  var pill=function(p){return '<button class="pill" data-act="view" data-v="'+p[0]+'" aria-current="'+(v===p[0]||(v==="reread"&&p[0]==="month"))+'">'+p[1]+'</button>'};
+  document.getElementById("pills").innerHTML=prim.map(pill).join("")+
+    '<button class="pill more-btn" data-act="more" aria-expanded="'+(!!S._more)+'" aria-current="'+sec.some(function(p){return p[0]===v})+'">more</button>'+
+    '<div class="more-panel'+(S._more?" open":"")+'">'+sec.map(pill).join("")+
+    '<button class="pill ghost" data-act="pencil" aria-pressed="'+S.pencil+'" title="Small notes the planner leaves you in pencil">notes '+(S.pencil?"on":"off")+'</button></div>';
+  document.body.dataset.view=v;
   var cur=v==="cover"||v==="method"||v==="clearing"||v==="search"||v==="lists"?null:ymOf(S.cursor);
   document.getElementById("rail").innerHTML='<button class="tab" data-act="view" data-v="cover" aria-current="'+(v==="cover")+'">HOME</button>'+MONTHS.map(function(k){return '<button class="tab" data-act="month" data-k="'+k+'" aria-current="'+(cur===k)+'">'+MAB[+k.slice(5)-1]+'</button>'}).join("");
   var cover=v==="cover";
@@ -339,19 +355,16 @@ function render(focusId){
   page.innerHTML='<div style="min-width:0">'+V[v]()+'</div>'+(cover?"":marginCol());
   document.getElementById("smile").textContent=cover?"":(v==="search"?"":smileFor(v+":"+(v==="day"?S.cursor:v==="week"?mon(S.cursor):ymOf(S.cursor))));
   renderMarks();
-  var sh=document.getElementById("sheet"),open=S._todoOpen,left=S.todo.filter(function(x){return !x.done&&(x.t||(x.ink&&x.ink.length))}).length,crossed=S.todo.filter(function(x){return x.done}).length;
-  sh.innerHTML='<button class="fab'+(open?" open":"")+'" data-act="todo" aria-expanded="'+open+'"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h2M2.5 8h2M2.5 11.5h2M7 4.5h6.5M7 8h6.5M7 11.5h6.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>'+(open?"close":"to-do")+(left&&!open?'<span class="count">'+left+'</span>':'')+'</button>'+
-    (open?'<section class="sheet" role="dialog" aria-label="My to-do list"><div class="row" style="align-items:baseline"><h2>my to-do list</h2><span class="lbl" style="margin-left:auto">'+left+' to go</span></div>'+
-    '<p class="voice" style="margin:0 0 6px;font-size:13.5px">type it or write it. cross it out when it\'s done: tick the box, draw a line through your writing, or swipe across a typed line.</p>'+
-    S.todo.map(function(x,i){return lineHTML("todo",x,i,i===0?"what needs doing?":"","add")}).join("")+addBar("todo")+
-    (crossed?'<button class="route" style="align-self:flex-start;margin-top:6px" data-act="todo-clear">clear '+crossed+' crossed out</button>':'')+'</section>':'');
+  document.getElementById("sheet").innerHTML="";
+  growAll();
   if(v==="day")setupInk();
   setupStrips();
   if(window.remountSync)window.remountSync();
   if(focusId){var f=document.getElementById(focusId);if(f){f.focus();try{var L=f.value.length;f.setSelectionRange(L,L)}catch(e){}}}
   save();
 }
-function go(v){S.view=v;S._sug=null;S._habAdd=false;S._habEdit=false;S._confirm=false;S._clearInk=false;if(v!=="search"){S._q="";var qi=document.getElementById("q");if(qi&&document.activeElement!==qi)qi.value=""}render();window.scrollTo(0,0)}
+function growAll(){[].forEach.call(document.querySelectorAll("textarea.grow"),function(t){t.style.height="auto";t.style.height=t.scrollHeight+"px"})}
+function go(v){S.view=v;S._more=false;S._sug=null;S._habAdd=false;S._habEdit=false;S._confirm=false;S._clearInk=false;if(v!=="search"){S._q="";var qi=document.getElementById("q");if(qi&&document.activeElement!==qi)qi.value=""}render();window.scrollTo(0,0)}
 
 /* ---------- pen ---------- */
 var stripRO=null;
@@ -454,6 +467,7 @@ document.addEventListener("click",function(e){
     case "list-del-yes":S.lists.splice(+b.dataset.i,1);S._delList=null;render();break;
     case "list-del-no":S._delList=null;render();break;
     case "list-clear":var LL=S.lists[+b.dataset.i];LL.items=LL.items.filter(function(x){return !x.done});render();break;
+    case "more":S._more=!S._more;render();break;
     case "hab-add":S._habAdd=true;S._habEdit=false;render("habnew");break;
     case "hab-cancel":S._habAdd=false;render();break;
     case "hab-edit":S._habEdit=!S._habEdit;S._habAdd=false;render();break;
@@ -484,7 +498,8 @@ document.addEventListener("pointerdown",function(e){var t=e.target;if(e.pointerT
 document.addEventListener("pointerup",function(e){if(!sw)return;var dx=e.clientX-sw.x,dy=Math.abs(e.clientY-sw.y),el=sw.el;sw=null;
   if(Math.abs(dx)>50&&dy<22&&el.value.trim()){var dp=el.dataset.path.replace(/\.t$/,".done");setPath(dp,!getPath(dp));el.blur();render()}},true);
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&S._todoOpen){S._todoOpen=false;render()}});
-document.addEventListener("input",function(e){if(e.target.id==="q"){var q=e.target.value;S._q=q;if(q.trim().length>=2){if(S.view!=="search"){S._back=S.view;S.view="search"}render()}else if(S.view==="search"){S.view=S._back||"day";render()}return}var p=e.target.dataset&&e.target.dataset.path;if(p&&e.target.type!=="checkbox")setPath(p,e.target.value)});
+document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target.classList&&e.target.classList.contains("grow")){e.preventDefault();e.target.blur()}});
+document.addEventListener("input",function(e){if(e.target.classList&&e.target.classList.contains("grow"))growAll();if(e.target.id==="q"){var q=e.target.value;S._q=q;if(q.trim().length>=2){if(S.view!=="search"){S._back=S.view;S.view="search"}render()}else if(S.view==="search"){S.view=S._back||"day";render()}return}var p=e.target.dataset&&e.target.dataset.path;if(p&&e.target.type!=="checkbox")setPath(p,e.target.value)});
 document.addEventListener("change",function(e){if(e.target.dataset&&e.target.dataset.path&&e.target.type!=="checkbox")renderMarks()});
 document.addEventListener("keydown",function(e){
   if(e.key!=="Enter")return;var t=e.target,en=t.dataset&&t.dataset.enter;if(!en)return;e.preventDefault();
@@ -497,10 +512,11 @@ document.addEventListener("keydown",function(e){
 document.addEventListener("focusout",function(e){var t=e.target;if(!t.classList||!t.classList.contains("ap-t")||S.view!=="day")return;
   var want=apptOrder(day(S.cursor).appts).join(","),have=[].map.call(document.querySelectorAll(".appt .ap-t"),function(n){return n.id.split("_")[1]}).join(",");
   if(want!==have){var to=e.relatedTarget&&e.relatedTarget.id;render(to||undefined)}});
+window.addEventListener("resize",growAll);
 window.addEventListener("pagehide",function(){persist();if(window.sync)window.sync.flush()});
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"){persist();if(window.sync)window.sync.flush()}else if(window.sync&&window.sync.user())window.sync.pull().catch(function(){})});
 /* ---------- sync (only when app/config.js holds real Supabase values) ---------- */
-window.applyPlannerState=function(st){if(!st||typeof st!=="object")return;var kv=S.view,kc=S.cursor;S=Object.assign(blank(),st);if(kv){S.view=kv;S.cursor=kc}fitRange();S._sug=null;S._confirm=false;S._clearInk=false;S._q="";S._delList=null;S._todoOpen=false;save({fromSync:true});persist();render()};
+window.applyPlannerState=function(st){if(!st||typeof st!=="object")return;var kv=S.view,kc=S.cursor;S=Object.assign(blank(),st);if(kv){S.view=kv;S.cursor=kc}fitRange();foldTodo();S._sug=null;S._confirm=false;S._clearInk=false;S._q="";S._delList=null;S._todoOpen=false;save({fromSync:true});persist();render()};
 window.getPlannerState=function(){return S};
 window.addEventListener("dayscript-sync-ready",function(){
   /* config.js is a module script and can finish loading after sync.js does: wait for it rather than silently leaving sync off */
@@ -548,7 +564,7 @@ function welcome(){
   document.body.appendChild(bg);
   function done(sample){
     var who=name.value.trim().slice(0,40);
-    S=sample?seed():blank();S.owner=who;S=Object.assign(blank(),S);fitRange();S._sug=null;S._confirm=false;S._clearInk=false;S._q="";S._delList=null;S._todoOpen=false;
+    S=sample?seed():blank();S.owner=who;S=Object.assign(blank(),S);fitRange();foldTodo();S._sug=null;S._confirm=false;S._clearInk=false;S._q="";S._delList=null;S._todoOpen=false;
     try{localStorage.setItem("dayscript.welcomed","1")}catch(e){}
     save();persist();bg.remove();render();window.scrollTo(0,0);
   }

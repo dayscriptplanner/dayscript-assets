@@ -67,7 +67,6 @@ button{cursor:pointer}
   .rail{flex-direction:row;overflow-x:auto;padding:0 0 2px}
   .tab{writing-mode:horizontal-tb;border-radius:5px 5px 0 0;padding:7px 10px;flex:none}
   .page{grid-template-columns:minmax(0,1fr)}
-  .margin{order:-1}
 }
 
 /* type */
@@ -273,6 +272,25 @@ h2{font-family:var(--display);font-style:italic;font-weight:600;font-size:20px;m
 .hb-tools{display:flex;gap:18px;flex-wrap:wrap;align-items:center}
 .hb-new{display:flex;gap:12px;align-items:center;margin-top:8px}
 .hb.rm{padding:5px 11px;color:var(--copper);box-shadow:inset 0 0 0 1px var(--copper);background:transparent;cursor:pointer}
+/* one daily loop: compact phone header, "more" menu, the bigger picture box */
+.more-btn{display:none}
+.more-panel{display:contents}
+.bp{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px 28px;padding:14px 16px;border-radius:8px}
+.bp .lbl{margin-bottom:4px}
+.bp-goal,.bp-set{background:none;border:0;padding:0;text-align:left;font-family:var(--display);font-style:italic;font-size:17px;line-height:1.3;color:var(--ink);cursor:pointer}
+.bp-set{color:var(--copper);font-size:15px}
+.bp-line{display:flex;gap:9px;align-items:flex-start;padding:3px 0;font-size:14.5px;line-height:1.35;cursor:pointer}
+.bp-line .box{margin-top:2px;flex:none}
+.bp-line.done span{text-decoration:line-through;color:var(--label)}
+textarea.grow{display:block;resize:none;overflow:hidden;font:inherit;font-size:15px;line-height:1.4;color:inherit;border-radius:0}
+@media (max-width:880px){.margin{order:2}.margin.empty{display:none}}
+@media (max-width:640px){
+  .more-btn{display:inline-block}
+  .more-panel{display:none}
+  .more-panel.open{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}
+  .pills{width:100%}
+  body:not([data-view="cover"]):not([data-view="month"]):not([data-view="year"]):not([data-view="reread"]) .rail{display:none}
+}
 </style>
 
 </head>
