@@ -110,7 +110,7 @@ def tmpl_crossoff(i,smile):
     return T,frame,events
 
 # ---------------------------------------------------------------- template B: smile-line reveal
-DATES=['tuesday, nov 3','thursday, nov 5','monday, nov 9','wednesday, nov 11']
+DATES=['tuesday','thursday','monday','wednesday']
 def tmpl_reveal(i,smile):
     T=13.0; events=[('scratch',1.6)]
     date=DATES[i%len(DATES)]
@@ -186,7 +186,7 @@ def tmpl_method(i,smile):
                     n=min(len(l),max(0,shown)); shown-=len(l)
                     if n>0: d.text((W//2,y),l[:n],font=f,fill=INK,anchor='mm')
                     y+=86
-        footer(d,(t-13.2)/0.6,'planner now on etsy · the app in december · link in bio')
+        footer(d,(t-13.2)/0.6,'planner on etsy · the app is open · dayscriptplanner.org')
         return img
     return T,frame,events
 
