@@ -208,8 +208,9 @@ Deno.serve(async (req) => {
   let dailyCalls = DAILY_CALLS;
   let isPro = false;
   {
-    const { data: ent } = await admin.from("entitlements").select("ai_daily_calls, is_pro").eq("user_id", user.id).maybeSingle();
+    const { data: ent, error: entErr } = await admin.from("entitlements").select("ai_daily_calls, is_pro").eq("user_id", user.id).maybeSingle();
     if (ent?.ai_daily_calls) { dailyCalls = Number(ent.ai_daily_calls); isPro = !!ent.is_pro; }
+    else if (!entErr) { dailyCalls = Math.min(DAILY_CALLS, 15); } // migration 0005: no row = free plan
   }
   const dailyInputTokens = isPro ? DAILY_INPUT_TOKENS * 4 : DAILY_INPUT_TOKENS;
 
