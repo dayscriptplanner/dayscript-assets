@@ -162,7 +162,7 @@ function marginCol(){return '<aside class="margin" id="marks" aria-label="Pencil
 
 var V={};
 V.cover=function(){
-  var toc=[["01","the method","the system in ninety seconds","method"],["02","the year","twelve months and three storylines","year"],["03","the month","one goal, the margin, daily habits","month"],["04","the week","the three, and the win","week"],["05","today","one goal, the schedule, the list","day"],["06","lists","groceries, errands, typed or handwritten","lists"],["07","the clearing & the archive","the brain dump that routes itself","clearing"]];
+  var toc=[["01","the method","the system in ninety seconds","method"],["02","the year","twelve months and three storylines","year"],["03","the month","one goal, the margin, daily habits","month"],["04","the week","the three, and the win","week"],["05","today","one goal, the schedule, the must-do list","day"],["06","lists","groceries, errands, typed or handwritten","lists"],["07","the clearing & the archive","the brain dump that routes itself","clearing"]];
   return '<div class="cover">'+
    '<svg width="104" height="78" viewBox="0 0 104 78" aria-hidden="true"><path d="M8 58 A44 44 0 0 1 96 58" fill="none" stroke="var(--copper)" stroke-width="3" stroke-linecap="round"/><path d="M22 58 A30 30 0 0 1 82 58" fill="none" stroke="var(--copper)" stroke-width="3" stroke-linecap="round"/><circle cx="52" cy="56" r="13" fill="var(--copper)"/></svg>'+
    '<div><p class="wordmark">DayScript</p><svg width="280" height="26" viewBox="0 0 280 26" aria-hidden="true" style="max-width:100%"><path d="M10 14 C90 4 180 4 244 12 C262 15 264 23 252 23 C242 23 246 13 262 10" fill="none" stroke="var(--copper)" stroke-width="2.2" stroke-linecap="round"/></svg></div>'+
@@ -211,7 +211,7 @@ V.month=function(){
   return '<div class="stack"><div class="head"><h1>'+MFULL[+p[1]-1]+' <span class="num" style="font-size:20px;font-style:normal">'+p[0]+'</span></h1><div class="nav"><button class="btn line-btn" data-act="view" data-v="reread">the re-read</button><button class="arrow" data-act="mstep" data-n="-1" aria-label="Previous month">‹</button><button class="arrow" data-act="mstep" data-n="1" aria-label="Next month">›</button></div></div>'+
    '<div class="sage"><div class="lbl">one goal, this month</div><input class="field under" id="goal" value="'+esc(mo.goal)+'" data-path="months.'+k+'.goal"></div>'+
    '<div><div class="eyebrow" style="margin-bottom:6px">the days</div><div class="cal">'+g+'</div></div>'+
-   '<div><div class="eyebrow">daily habits</div><p class="voice" style="margin:2px 0 8px">the small things that make me better. a dot a day. no streaks.</p><div class="rh">'+rh+'</div></div>'+
+   '<div><div class="eyebrow">daily habits</div><p class="voice" style="margin:2px 0 8px">the small things that make me better. a dot a day. no streaks.</p><div class="rh">'+rh+'</div>'+habitTools()+'</div>'+
    '<div><div class="eyebrow">the margin</div><p class="voice" style="margin:2px 0 4px">one line a day.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));column-gap:24px">'+mg+'</div></div></div>';
 };
 V.week=function(){
@@ -235,6 +235,14 @@ function apptOrder(list){return list.map(function(a,i){return i}).sort(function(
 function comingUp(from,n){var out=[];for(var i=0;i<n;i++){var d=add(from,i),x=S.days[d];if(!x)continue;x.lines=x.lines||[];x.lines.forEach(function(l){var tm=!l.done&&timeOf(l.t);if(tm)out.push({d:d,tm:tm,t:l.t.replace(TRX,"").replace(/^[\s·\-–]+|[\s·\-–]+$/g,"")||"appointment"})});
     (x.appts||[]).forEach(function(a){var v=apptMins(a);if(v!=null&&(a.what||a.where))out.push({d:d,tm:{label:apptLabel(a),mins:v},t:(a.what||"appointment")+(a.where?" · "+a.where:"")})})}
   out.sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:a.tm.mins-b.tm.mins});return out}
+function habitTools(){
+  var out="";
+  if(S._habEdit&&S.habits.length)out+='<div class="hb-rm"><p class="voice" style="margin:8px 0 6px">tap one to remove it. the dots already filled in are kept.</p><div class="habits">'+S.habits.map(function(h){return '<button class="hb rm" data-act="hab-del" data-h="'+esc(h)+'" aria-label="Remove '+esc(h)+'">✕ '+esc(h)+'</button>'}).join("")+'</div></div>';
+  if(S._habAdd&&S.habits.length<6)out+='<div class="hb-new"><input class="field under" id="habnew" maxlength="24" placeholder="a new habit, then enter" data-enter="habit-new" aria-label="New habit"><button class="ap-add" data-act="hab-cancel">done</button></div>';
+  out+='<div class="hb-tools">'+(S.habits.length>=6?'<span class="voice">six is the most. remove one to add another.</span>':(S._habAdd?'':'<button class="ap-add" data-act="hab-add">+ add a habit</button>'))+
+    (S.habits.length?'<button class="ap-add" data-act="hab-edit">'+(S._habEdit?"done removing":"remove a habit")+'</button>':'')+'</div>';
+  return out;
+}
 V.day=function(){
   var c=S.cursor,d=day(c),dt=parse(c),k=ymOf(c);
   var lines=d.lines.map(function(l,i){return lineHTML("days."+c+".lines",l,i,"",'add')}).join("");
@@ -246,7 +254,7 @@ V.day=function(){
     (S._sug.length?S._sug.map(function(s,i){return '<label><input type="checkbox" class="box" data-sug="'+i+'" checked>'+esc(s)+'</label>'}).join("")+'<div class="row"><button class="btn copper" data-act="sug-add">add ticked</button></div>':'<p class="voice" style="margin:0">nothing to draft from yet. that\'s fine.</p>')+'</div>':"";
   return '<div class="stack"><div class="head dayhead"><span class="big">'+pad(dt.getDate())+'</span><div><button class="mo" data-act="month" data-k="'+k+'">'+MFULL[dt.getMonth()]+'</button><div class="lbl">'+WD[wdi(c)]+(c===TODAY?" · today":"")+'</div></div><div class="nav"><button class="arrow" data-act="dstep" data-n="-1" aria-label="Previous day">‹</button><button class="arrow" data-act="dstep" data-n="1" aria-label="Next day">›</button></div></div>'+
    '<div><div class="eyebrow">today’s one goal</div><input class="field under" id="plot" value="'+esc(d.plot)+'" placeholder="the one thing i have to complete today" data-path="days.'+c+'.plot" aria-label="Today’s one goal"></div>'+
-   '<div class="two"><div class="paper stack" id="paper" style="gap:6px"><div class="row" style="justify-content:space-between"><span class="eyebrow">today</span><span class="penbar"><button class="pill ghost" data-act="pen" aria-pressed="'+pen.on+'">✎ pen '+(pen.on?"on":"off")+'</button>'+
+   '<div class="two"><div class="paper stack" id="paper" style="gap:6px"><div class="row" style="justify-content:space-between"><span class="musttitle">today’s must-do list</span><span class="penbar"><button class="pill ghost" data-act="pen" aria-pressed="'+pen.on+'">✎ pen '+(pen.on?"on":"off")+'</button>'+
      (pen.on?'<button class="swatch" style="background:var(--ink)" data-act="pencolor" data-c="ink" aria-label="Navy ink" aria-pressed="'+(pen.tool==="pen"&&pen.color==="ink")+'"></button><button class="swatch" style="background:var(--copper)" data-act="pencolor" data-c="copper" aria-label="Copper ink" aria-pressed="'+(pen.tool==="pen"&&pen.color==="copper")+'"></button>'+
        '<button class="pill ghost" data-act="eraser" aria-pressed="'+(pen.tool==="eraser")+'">eraser</button><button class="pill ghost" data-act="penundo"'+(d.strokes.length?'':' disabled')+'>undo</button>'+
        (S._clearInk?'<button class="pill" data-act="penclear-yes">clear all ink?</button><button class="pill ghost" data-act="penclear-no">keep</button>':'<button class="pill ghost" data-act="penclear">clear</button>'):'')+'</span></div>'+
@@ -256,7 +264,7 @@ V.day=function(){
        '<button class="ap-add" data-act="appt-add" data-d="'+c+'">+ add an appointment</button></div>'+
      '<button class="btn line-btn" data-act="suggest" style="align-self:flex-start">draft my day</button>'+sug+
      (function(){var u=comingUp(c,7);if(!u.length)return "";return '<div><div class="eyebrow">coming up</div><div class="up">'+u.slice(0,6).map(function(x){return '<button data-act="day" data-d="'+x.d+'"><span class="wd">'+(x.d===c?"today":(x.d===add(c,1)?"tomorrow":DSHORT[wdi(x.d)]+" "+parse(x.d).getDate()))+'</span><span class="tm">'+x.tm.label+'</span><span class="tx">'+esc(x.t)+'</span></button>'}).join("")+'</div></div>'})()+
-     '<div><div class="eyebrow">daily habits</div><p class="voice" style="margin:2px 0 8px">the small things that make me better. tap when done.</p><div class="habits">'+hb+'</div></div>'+
+     '<div><div class="eyebrow">daily habits</div><p class="voice" style="margin:2px 0 8px">the small things that make me better. tap when done.</p><div class="habits">'+hb+'</div>'+habitTools()+'</div>'+
      '<div><div class="eyebrow">grateful for</div>'+d.grat.map(function(g,i){return '<div class="line"><input type="text" id="gr'+i+'" value="'+esc(g)+'" data-path="days.'+c+'.grat.'+i+'"></div>'}).join("")+'</div>'+
      '<div><div class="eyebrow">the margin</div><div class="line"><input type="text" id="dm" placeholder="today, in a word" value="'+esc(month(k).margin[dt.getDate()]||"")+'" data-path="months.'+k+'.margin.'+dt.getDate()+'"></div></div></div></div></div>';
 };
@@ -343,7 +351,7 @@ function render(focusId){
   if(focusId){var f=document.getElementById(focusId);if(f){f.focus();try{var L=f.value.length;f.setSelectionRange(L,L)}catch(e){}}}
   save();
 }
-function go(v){S.view=v;S._sug=null;S._confirm=false;S._clearInk=false;if(v!=="search"){S._q="";var qi=document.getElementById("q");if(qi&&document.activeElement!==qi)qi.value=""}render();window.scrollTo(0,0)}
+function go(v){S.view=v;S._sug=null;S._habAdd=false;S._habEdit=false;S._confirm=false;S._clearInk=false;if(v!=="search"){S._q="";var qi=document.getElementById("q");if(qi&&document.activeElement!==qi)qi.value=""}render();window.scrollTo(0,0)}
 
 /* ---------- pen ---------- */
 var stripRO=null;
@@ -446,6 +454,10 @@ document.addEventListener("click",function(e){
     case "list-del-yes":S.lists.splice(+b.dataset.i,1);S._delList=null;render();break;
     case "list-del-no":S._delList=null;render();break;
     case "list-clear":var LL=S.lists[+b.dataset.i];LL.items=LL.items.filter(function(x){return !x.done});render();break;
+    case "hab-add":S._habAdd=true;S._habEdit=false;render("habnew");break;
+    case "hab-cancel":S._habAdd=false;render();break;
+    case "hab-edit":S._habEdit=!S._habEdit;S._habAdd=false;render();break;
+    case "hab-del":S.habits=S.habits.filter(function(h){return h!==b.dataset.h});if(!S.habits.length)S._habEdit=false;render();break;
     case "appt-add":var dd=day(b.dataset.d);dd.appts.push({time:"",what:"",where:""});save();render("ap_"+(dd.appts.length-1)+"_t");break;
     case "line-del":getPath(b.dataset.path).splice(+b.dataset.i,1);save();render();break;
     case "pencil":S.pencil=!S.pencil;render();break;
@@ -477,6 +489,7 @@ document.addEventListener("change",function(e){if(e.target.dataset&&e.target.dat
 document.addEventListener("keydown",function(e){
   if(e.key!=="Enter")return;var t=e.target,en=t.dataset&&t.dataset.enter;if(!en)return;e.preventDefault();
   if(en==="add"){var p=t.dataset.path.split("."),i=+p[p.length-2],base=p.slice(0,-2).join("."),arr=getPath(base);arr.splice(i+1,0,{t:"",done:false});render(base.replace(/\W/g,"_")+"_"+(i+1))}
+  else if(en==="habit-new"){var hn=t.value.trim().toLowerCase().replace(/\s+/g," ").slice(0,24);if(hn&&S.habits.indexOf(hn)<0&&S.habits.length<6)S.habits.push(hn);if(S.habits.length>=6)S._habAdd=false;render(S._habAdd?"habnew":undefined)}
   else if(en==="clear"&&t.value.trim()){S.clearing.push({t:t.value.trim(),real:false});render("clnew")}
   else if(en==="arcnew"&&t.value.trim()){arc(S.archiveTab).push({t:t.value.trim(),done:false});render("arnew")}
   else if(en==="arc"){render()}
