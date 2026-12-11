@@ -4,6 +4,7 @@
 
   var ETSY = 'https://www.etsy.com/shop/DayscriptShop';
   var MAIL = 'hello@dayscriptplanner.org';
+  var APP = 'https://app.dayscriptplanner.org/planner';
 
   // ---------- source tracking (?src=pdf from the QR codes in sold planners) ----------
   var params = new URLSearchParams(window.location.search);
@@ -55,10 +56,10 @@
 
   function fallback(reason) {
     // Never fail silently. Give a human a human way in.
-    var subject = encodeURIComponent('DayScript app waitlist');
-    var body = encodeURIComponent('Please add me to the DayScript app waitlist.\n\n(email: ' + input.value.trim() + ', source: ' + src + ')');
+    var subject = encodeURIComponent('DayScript updates');
+    var body = encodeURIComponent('Please add me to the DayScript updates list.\n\n(email: ' + input.value.trim() + ', source: ' + src + ')');
     say('err',
-      (reason || 'The waitlist isn’t taking names right this second.') +
+      (reason || 'The list isn’t taking names right this second.') +
       ' You can <a href="mailto:' + MAIL + '?subject=' + subject + '&body=' + body + '">email us instead</a>' +
       ' and we’ll add you by hand, or <a href="' + ETSY + '" target="_blank" rel="noopener">find the planner on Etsy</a> in the meantime.');
   }
@@ -98,9 +99,9 @@
         if (r.ok && r.data && r.data.ok) {
           form.querySelector('.field').hidden = true;
           form.querySelector('.label').textContent = r.data.already
-            ? 'You’re already on the list. We’ll write once, when it’s ready.'
-            : 'You’re on the list. We’ll write once, when it’s ready.';
-          say('ok', 'Until then, the ending is yours to write. <a href="' + ETSY + '" target="_blank" rel="noopener">The planner is on Etsy →</a>');
+            ? 'You’re already on the list. We’ll write when there’s news.'
+            : 'You’re on the list. We’ll write when there’s news.';
+          say('ok', 'Until then, the ending is yours to write. <a href="' + APP + '">Open the planner →</a>');
           return;
         }
         if (r.status === 400) {
