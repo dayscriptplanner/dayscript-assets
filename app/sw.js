@@ -6,14 +6,17 @@
  *     touched or stored, so no account data or tokens ever land in this cache.
  *   - Network first: a fresh copy always wins when there is a connection, so a fix
  *     deployed today is what people get today. The cache is only the offline fallback.
+ *   - Every request asks the server to confirm its copy is current ('no-cache'), because
+ *     Cloudflare tells browsers to keep files for four hours unless told otherwise, and
+ *     that left people on an old planner after an update.
  */
-const CACHE = 'dayscript-shell-v1';
+const CACHE = 'dayscript-shell-v2';
 const SHELL = ['/planner', '/planner.js', '/config.js', '/sync-ui.js', '/sync.iife.js', '/sync.js',
   '/manifest.webmanifest', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
 const NETWORK_TIMEOUT_MS = 4000;
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -32,7 +35,8 @@ self.addEventListener('fetch', (e) => {
     const cache = await caches.open(CACHE);
     try {
       const fresh = await Promise.race([
-        fetch(req),
+        // a navigation request can't be re-issued with new options, so fetch its address instead
+        req.mode === 'navigate' ? fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(req, { cache: 'no-cache' }),
         new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), NETWORK_TIMEOUT_MS)),
       ]);
       // Only keep plain successful same-origin answers (never redirects or errors).
