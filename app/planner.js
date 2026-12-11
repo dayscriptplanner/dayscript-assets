@@ -29,7 +29,7 @@ function blank(){return{owner:"",view:"cover",cursor:TODAY,pencil:true,habits:["
   days:{},weeks:{},months:{},lists:[],todo:[],year:{above:"",stories:[]},clearing:[],archive:{},archiveTab:"projects",dismissed:[]}}
 function seed(){
   var s=blank(),t=TODAY,y=add(t,-1),w=mon(t);
-  s.owner="Katie";
+  s.owner="";
   s.days[t]={plot:"get the proofs out the door before school pickup",lines:[
     {t:"email the printer about proofs",done:true},{t:"dentist tues 3",done:false},
     {t:"30 minutes on storyline one",done:false},{t:"pick up dry cleaning",done:false}],
@@ -53,6 +53,7 @@ function seed(){
     trips:[{t:"thanksgiving at the cape",done:false}],projects:[{t:"dayscript website",done:false}]};
   return s;
 }
+var FIRST_RUN=false;try{FIRST_RUN=!localStorage.getItem(KEY)&&!localStorage.getItem("dayscript.welcomed")}catch(e){}
 function load(){try{var r=localStorage.getItem(KEY);if(r)return JSON.parse(r)}catch(e){}return seed()}
 S=load();
 S=Object.assign(blank(),S);S._sug=null;S._confirm=false;S._clearInk=false;S._q="";S._delList=null;S.lists=S.lists||[];S.todo=S.todo||[];S._todoOpen=false;if(S.view==="search")S.view="cover";
@@ -471,11 +472,53 @@ function startSync(){
     onStatus:function(st,d){if(ui)ui.onStatus(st,d);if(st==="conflict-resolved"&&d&&d.outcome==="server-won"&&ui)ui.say("updated from your other device")}});
   function mount(){var a=document.getElementById("cover-actions");if(!a||a.firstChild||!window.mountSyncUI)return;ui=mountSyncUI({sync:window.sync,anchor:a});ui.onStatus(window.sync.status)}
   mount();window.remountSync=mount;
+  window.openSyncSheet=function(){mount();if(ui)ui.open()};
   /* opened with no connection: the sync library could not load. Planner keeps working locally; try again when back online */
   var mine=window.sync;mine.ready.catch(function(){if(window.sync!==mine)return;window.sync=null;window.remountSync=null;if(ui&&ui.element)ui.element.remove();
     window.addEventListener("online",function(){startSync()},{once:true})});
 }
 render();
+/* ---------- first run: welcome ---------- */
+function welcome(){
+  function el(tag,attrs,kids){var n=document.createElement(tag);for(var k in (attrs||{})){if(k==="text")n.textContent=attrs[k];else n.setAttribute(k,attrs[k])}(kids||[]).forEach(function(c){n.appendChild(c)});return n}
+  var name=el("input",{class:"wl-name",type:"text",id:"wl-name",autocomplete:"given-name",maxlength:"40",placeholder:"your name","aria-label":"Your name"});
+  var blankBtn=el("button",{class:"btn copper wl-btn",type:"button",text:"start with blank pages"});
+  var sampleBtn=el("button",{class:"btn line-btn wl-btn",type:"button",text:"show me sample pages first"});
+  var signBtn=el("button",{class:"wl-link",type:"button",text:"already use DayScript? sign in"});
+  var terms=el("a",{href:"https://dayscriptplanner.org/terms",target:"_blank",rel:"noopener",text:"terms"});
+  var privacy=el("a",{href:"https://dayscriptplanner.org/privacy",target:"_blank",rel:"noopener",text:"privacy policy"});
+  var legal=el("p",{class:"wl-legal"});
+  legal.appendChild(document.createTextNode("By continuing you confirm you are 13 or older and agree to the "));legal.appendChild(terms);
+  legal.appendChild(document.createTextNode(" and "));legal.appendChild(privacy);legal.appendChild(document.createTextNode("."));
+  var card=el("div",{class:"wl-card",role:"dialog","aria-modal":"true","aria-labelledby":"wl-title"},[
+    el("p",{class:"lbl",text:"welcome to"}),
+    el("h2",{class:"wl-title",id:"wl-title",text:"DayScript"}),
+    el("p",{class:"voice wl-tag",text:"your day, in your own script."}),
+    el("label",{class:"lbl wl-lbl",for:"wl-name",text:"this planner belongs to"}),
+    name,
+    el("div",{class:"wl-row"},[blankBtn,sampleBtn]),
+    el("p",{class:"wl-note",text:"Your pages save on this device. To have them on your phone, tablet and computer too, tap “sync across devices” on the cover."}),
+    signBtn,
+    legal
+  ]);
+  var bg=el("div",{class:"wl-bg"},[card]);
+  document.body.appendChild(bg);
+  function done(sample){
+    var who=name.value.trim().slice(0,40);
+    S=sample?seed():blank();S.owner=who;S=Object.assign(blank(),S);S._sug=null;S._confirm=false;S._clearInk=false;S._q="";S._delList=null;S._todoOpen=false;
+    try{localStorage.setItem("dayscript.welcomed","1")}catch(e){}
+    save();persist();bg.remove();render();window.scrollTo(0,0);
+  }
+  blankBtn.addEventListener("click",function(){done(false)});
+  sampleBtn.addEventListener("click",function(){done(true)});
+  signBtn.addEventListener("click",function(){done(false);if(window.openSyncSheet)window.openSyncSheet()});
+  name.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();done(false)}});
+  /* keep keyboard focus inside the card while it is open */
+  bg.addEventListener("keydown",function(e){if(e.key!=="Tab")return;var f=card.querySelectorAll("input,button,a");var first=f[0],last=f[f.length-1];
+    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}});
+  name.focus();
+}
+if(FIRST_RUN)welcome();
 /* offline: the service worker keeps a copy of the app so it opens with no connection (https only) */
 if("serviceWorker" in navigator&&location.protocol==="https:"){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(e){console.warn("offline mode unavailable",e)})})}
 })();
