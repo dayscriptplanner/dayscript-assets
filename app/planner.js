@@ -239,7 +239,7 @@ var pen={on:false,color:"ink",tool:"pen"};
 function inkColor(c){var cs=getComputedStyle(document.documentElement);if(c==="ink"||c==="#26324B")return cs.getPropertyValue("--ink").trim();if(c==="copper"||c==="#B5713D")return cs.getPropertyValue("--copper").trim();return c}
 var TRX=/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i;
 function timeOf(t){var m=TRX.exec(t||"");if(!m)return null;var h=+m[1];if(h<1||h>12)return null;var pm=m[3].toLowerCase()==="pm";var mins=(h%12+(pm?12:0))*60+(m[2]?+m[2]:0);return{label:h+(m[2]?":"+m[2]:"")+m[3].toLowerCase(),mins:mins}}
-function apptMins(a){var m=/^(\d{2}):(\d{2})$/.exec(a&&a.time||"");return m?(+m[1])*60+(+m[2]):null}
+function apptMins(a){var m=/^\s*(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?\s*$/.exec(a&&a.time||"");if(!m)return null;var h=+m[1],mm=+m[2];return h<24&&mm<60?h*60+mm:null}
 function apptLabel(a){var v=apptMins(a);if(v==null)return "";var h=Math.floor(v/60),mm=v%60,pm=h>=12,h12=h%12||12;return h12+(mm?":"+pad(mm):"")+(pm?"pm":"am")}
 function apptOrder(list){return list.map(function(a,i){return i}).sort(function(i,j){var a=apptMins(list[i]),b=apptMins(list[j]);if(a==null&&b==null)return i-j;if(a==null)return 1;if(b==null)return -1;return a-b||i-j})}
 /* A calendar file (.ics) for one appointment: local time, one hour long, an alert 30 minutes before.
@@ -512,6 +512,7 @@ document.addEventListener("click",function(e){
     case "hab-edit":S._habEdit=!S._habEdit;S._habAdd=false;render();break;
     case "hab-del":S.habits=S.habits.filter(function(h){return h!==b.dataset.h});if(!S.habits.length)S._habEdit=false;render();break;
     case "appt-cal":var ca=day(b.dataset.d).appts[+b.dataset.i];if(!ca)break;
+      var tb=document.getElementById("ap_"+b.dataset.i+"_t");if(tb&&tb.value&&tb.value!==ca.time){ca.time=tb.value;save()}
       if(apptMins(ca)==null){toast("add a time first")}else if(saveICS(b.dataset.d,ca)){toast("calendar file ready. open it to save the reminder.")}render();break;
     case "appt-add":var dd=day(b.dataset.d);dd.appts.push({time:"",what:"",where:""});save();render("ap_"+(dd.appts.length-1)+"_t");break;
     case "line-del":getPath(b.dataset.path).splice(+b.dataset.i,1);save();render();break;
@@ -541,7 +542,7 @@ document.addEventListener("pointerup",function(e){if(!sw)return;var dx=e.clientX
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&S._todoOpen){S._todoOpen=false;render()}});
 document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target.classList&&e.target.classList.contains("grow")){e.preventDefault();e.target.blur()}});
 document.addEventListener("input",function(e){if(e.target.classList&&e.target.classList.contains("grow"))growAll();if(e.target.id==="q"){var q=e.target.value;S._q=q;if(q.trim().length>=2){if(S.view!=="search"){S._back=S.view;S.view="search"}render()}else if(S.view==="search"){S.view=S._back||"day";render()}return}var p=e.target.dataset&&e.target.dataset.path;if(p&&e.target.type!=="checkbox")setPath(p,e.target.value)});
-document.addEventListener("change",function(e){if(e.target.dataset&&e.target.dataset.path&&e.target.type!=="checkbox")renderMarks()});
+document.addEventListener("change",function(e){var cp=e.target.dataset&&e.target.dataset.path;if(cp&&e.target.type!=="checkbox"){if(getPath(cp)!==e.target.value)setPath(cp,e.target.value);renderMarks()}});
 document.addEventListener("keydown",function(e){
   if(e.key!=="Enter")return;var t=e.target,en=t.dataset&&t.dataset.enter;if(!en)return;e.preventDefault();
   if(en==="add"){var p=t.dataset.path.split("."),i=+p[p.length-2],base=p.slice(0,-2).join("."),arr=getPath(base);arr.splice(i+1,0,{t:"",done:false});render(base.replace(/\W/g,"_")+"_"+(i+1))}
