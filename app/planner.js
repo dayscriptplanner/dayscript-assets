@@ -5,7 +5,6 @@ var KEY="dayscript.demo.v1";
 var MFULL=["january","february","march","april","may","june","july","august","september","october","november","december"];
 var MAB=["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
 var WD=["monday","tuesday","wednesday","thursday","friday","saturday","sunday"];
-var START=new Date(2026,7,1), END=new Date(2027,6,31);
 var SMILES=["coffee first. legibility second.","begin where the page begins: anywhere.","we'll call yesterday a rough draft.","the week belongs to whoever writes it first.","your handwriting counts as a font.","a plan is a rumor you tell the morning.","cross it off like you mean it.","today has excellent margins.","the to-do list is not the boss of you. it's the intern.","somewhere, a tuesday is proud of you.","write it down before it becomes a personality.","ambition, but make it legible.","this page has never seen your search history.","small wins compound. so does laundry.","the calendar is a suggestion you made to yourself.","ink dries faster than doubt.","one line is a whole entry if you write it in cursive.","your future self reads this. wave.","nothing here expires except the milk you keep forgetting.","a dot a day keeps the guilt away.","penmanship optional. showing up too, honestly.","the margin is listening.","chapters end. that's what makes them chapters.","you are the main character. act like a narrator.","if it's not written down, it's folklore.","monday has been notified.","dream in years, plan in weeks, forgive in days.","the archive remembers so you don't have to.","circled means real. everything else is weather.","an unwritten goal is just a mood.","this planner runs on ink and mild optimism.","rest is a task. check it off.","the plot thickens daily.","some days the win is the attempt.","half-finished is a place. visit, don't live there.","your goals called. they'd like a date.","eat the frog, but garnish it.","a blank page is not judging you. it can't even see.","hydrate, then dominate, then nap.","the best time to plan was yesterday. the second best is after coffee.","make the list. become the list. transcend the list.","gratitude fits on one line. so does a complaint. choose wisely.","every empty box is a tiny dare.","you can't spell accomplished without a few crossed-out letters.","next week's you is reading this in awe.","the sun rises. the tabs are right there. no excuses.","file it under handled.","the ending is written first. the middle is just commuting."];
 function smileFor(k){var h=0;for(var i=0;i<k.length;i++)h=(h*31+k.charCodeAt(i))>>>0;return SMILES[h%48];}
 
@@ -18,19 +17,37 @@ function wdi(s){return (parse(s).getDay()+6)%7}
 function mon(s){return add(s,-wdi(s))}
 function ymOf(s){return s.slice(0,7)}
 function clampDay(s){var d=parse(s);if(d<START)return iso(START);if(d>END)return iso(END);return s}
-var TODAY=clampDay(iso(new Date()));
-var MONTHS=[];for(var m=7;m<19;m++){MONTHS.push((2026+Math.floor(m/12))+"-"+pad(m%12+1))}
+/* The planner covers twelve months, beginning with the month its owner started in (state.start, "YYYY-MM"). */
+var REAL_TODAY=iso(new Date());
+var START,END,MONTHS,TODAY,RANGE_LABEL;
+function setRange(ym){
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym||""))ym=ymOf(REAL_TODAY);
+  var y=+ym.slice(0,4),m=+ym.slice(5)-1;
+  START=new Date(y,m,1);END=new Date(y,m+12,0);
+  MONTHS=[];for(var i=0;i<12;i++){var d=new Date(y,m+i,1);MONTHS.push(d.getFullYear()+"-"+pad(d.getMonth()+1))}
+  TODAY=clampDay(REAL_TODAY);
+  var a=MONTHS[0],z=MONTHS[11];
+  RANGE_LABEL=MAB[+a.slice(5)-1].toLowerCase()+" "+a.slice(0,4)+" \u2013 "+MAB[+z.slice(5)-1].toLowerCase()+" "+z.slice(0,4);
+  return ym;
+}
+setRange(ymOf(REAL_TODAY));
+/* Point the calendar at this planner's own year. A planner older than twelve months rolls forward to start this month (old pages stay saved). */
+function fitRange(){
+  var ym=setRange(S.start);
+  if(REAL_TODAY>iso(END))ym=setRange(ymOf(REAL_TODAY));
+  S.start=ym;var cu=/^\d{4}-\d{2}-\d{2}$/.test(S.cursor||"")?S.cursor:TODAY;S.cursor=clampDay(cu)===cu?cu:TODAY;
+}
 function daysIn(ym){var p=ym.split("-");return new Date(+p[0],+p[1],0).getDate()}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 
 /* ---------- state ---------- */
 var S;
-function blank(){return{owner:"",view:"cover",cursor:TODAY,pencil:true,habits:["water","walk","read","stretch"],
+function blank(){return{owner:"",start:ymOf(REAL_TODAY),view:"cover",cursor:TODAY,pencil:true,habits:["water","walk","read","stretch"],
   days:{},weeks:{},months:{},lists:[],todo:[],year:{above:"",stories:[]},clearing:[],archive:{},archiveTab:"projects",dismissed:[]}}
 function seed(){
   var s=blank(),t=TODAY,y=add(t,-1),w=mon(t);
   s.owner="";
-  s.days[t]={plot:"get the proofs out the door before school pickup",lines:[
+  s.days[t]={plot:"get the proofs out the door before school pickup",appts:[{time:"09:30",what:"coffee with sam",where:"the corner cafe"},{time:"15:15",what:"school pickup",where:""}],lines:[
     {t:"email the printer about proofs",done:true},{t:"dentist tues 3",done:false},
     {t:"30 minutes on storyline one",done:false},{t:"pick up dry cleaning",done:false}],
     grat:["a slow coffee","a sunny walk",""],habits:{water:true,read:true},strokes:[]};
@@ -56,17 +73,17 @@ function seed(){
 var FIRST_RUN=false;try{FIRST_RUN=!localStorage.getItem(KEY)&&!localStorage.getItem("dayscript.welcomed")}catch(e){}
 function load(){try{var r=localStorage.getItem(KEY);if(r)return JSON.parse(r)}catch(e){}return seed()}
 S=load();
-S=Object.assign(blank(),S);S._sug=null;S._confirm=false;S._clearInk=false;S._q="";S._delList=null;S.lists=S.lists||[];S.todo=S.todo||[];S._todoOpen=false;if(S.view==="search")S.view="cover";
+S=Object.assign(blank(),S);S._sug=null;S._confirm=false;S._clearInk=false;S._q="";S._delList=null;S.lists=S.lists||[];S.todo=S.todo||[];S._todoOpen=false;if(S.view==="search")S.view="cover";fitRange();
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(S,function(k,v){return k.charAt(0)==="_"?undefined:v}))}catch(e){}}
 var saveT;function save(o){var fromSync=o&&o.fromSync;if(!fromSync){S.meta=S.meta||{};S.meta.updatedAt=new Date().toISOString()}
   clearTimeout(saveT);saveT=setTimeout(persist,500);if(!fromSync&&window.sync)window.sync.scheduleSave()}
 
-function day(d){var x=S.days[d]||(S.days[d]={});x.lines=x.lines||[];x.plot=x.plot||"";x.grat=x.grat||["","",""];x.habits=x.habits||{};x.strokes=x.strokes||[];return x}
+function day(d){var x=S.days[d]||(S.days[d]={});x.lines=x.lines||[];x.plot=x.plot||"";x.grat=x.grat||["","",""];x.habits=x.habits||{};x.strokes=x.strokes||[];x.appts=x.appts||[];return x}
 function week(w){var x=S.weeks[w]||(S.weeks[w]={});x.willdo=x.willdo||[];while(x.willdo.length<3)x.willdo.push({t:"",done:false});x.win=x.win||"";return x}
 function month(k){var x=S.months[k]||(S.months[k]={});x.goal=x.goal||"";x.margin=x.margin||{};return x}
 function year(){var y=S.year;y.stories=y.stories||[];while(y.stories.length<3)y.stories.push({end:"",ch:[]});y.stories.forEach(function(s){s.ch=s.ch||[]});return y}
 function arc(t){return S.archive[t]||(S.archive[t]=[])}
-function written(d){var x=S.days[d];return !!(x&&(x.lines.some(function(l){return l.t||(l.ink&&l.ink.length)})||x.plot||(x.strokes&&x.strokes.length)))}
+function written(d){var x=S.days[d];return !!(x&&(x.lines.some(function(l){return l.t||(l.ink&&l.ink.length)})||x.plot||(x.strokes&&x.strokes.length)||(x.appts&&x.appts.some(function(a){return a.what||a.time}))))}
 
 function getPath(p){return p.split(".").reduce(function(o,k){return o==null?o:o[k]},S)}
 function setPath(p,v){var ks=p.split("."),o=S;for(var i=0;i<ks.length-1;i++){if(o[ks[i]]==null)o[ks[i]]={};o=o[ks[i]]}o[ks[ks.length-1]]=v;save()}
@@ -94,7 +111,7 @@ function marks(){
       day(cp.target).lines.push({t:cp.text,done:false});d.lines.splice(i,1);toast("filed on "+fmtShort(cp.target))})});
     var yl=(S.days[add(c,-1)]||{lines:[]}).lines.filter(function(l){return (l.t||(l.ink&&l.ink.length))&&!l.done});
     if(yl.length)push("carry:"+c,yl.length+" left from yesterday. carry "+(yl.length>1?"them":"it")+"?",function(){yl.forEach(function(l){d.lines.push(l.ink?{t:"",done:false,ink:JSON.parse(JSON.stringify(l.ink))}:{t:l.t,done:false});l.done=true})});
-    if(!d.plot&&d.lines.filter(function(l){return l.t}).length>=2)push("plot:"+c,"what does today turn on?");
+    if(!d.plot&&d.lines.filter(function(l){return l.t}).length>=2)push("plot:"+c,"what's the one goal for today?");
   }else if(v==="week"){
     var w=mon(c),wk=week(w);
     if(!wk.willdo.some(function(x){return x.t}))push("three:"+w,"this week's three?");
@@ -145,7 +162,7 @@ function marginCol(){return '<aside class="margin" id="marks" aria-label="Pencil
 
 var V={};
 V.cover=function(){
-  var toc=[["01","the method","the system in ninety seconds","method"],["02","the year","twelve months and three storylines","year"],["03","the month","one goal, the margin, rhythms","month"],["04","the week","the three, and the win","week"],["05","today","the plot, the list, the pen","day"],["06","lists","groceries, errands, typed or handwritten","lists"],["07","the clearing & the archive","the brain dump that routes itself","clearing"]];
+  var toc=[["01","the method","the system in ninety seconds","method"],["02","the year","twelve months and three storylines","year"],["03","the month","one goal, the margin, daily habits","month"],["04","the week","the three, and the win","week"],["05","today","one goal, the schedule, the list","day"],["06","lists","groceries, errands, typed or handwritten","lists"],["07","the clearing & the archive","the brain dump that routes itself","clearing"]];
   return '<div class="cover">'+
    '<svg width="104" height="78" viewBox="0 0 104 78" aria-hidden="true"><path d="M8 58 A44 44 0 0 1 96 58" fill="none" stroke="var(--copper)" stroke-width="3" stroke-linecap="round"/><path d="M22 58 A30 30 0 0 1 82 58" fill="none" stroke="var(--copper)" stroke-width="3" stroke-linecap="round"/><circle cx="52" cy="56" r="13" fill="var(--copper)"/></svg>'+
    '<div><p class="wordmark">DayScript</p><svg width="280" height="26" viewBox="0 0 280 26" aria-hidden="true" style="max-width:100%"><path d="M10 14 C90 4 180 4 244 12 C262 15 264 23 252 23 C242 23 246 13 262 10" fill="none" stroke="var(--copper)" stroke-width="2.2" stroke-linecap="round"/></svg></div>'+
@@ -156,13 +173,13 @@ V.cover=function(){
      '<button data-act="try" data-n="2"><span class="num">2</span><span>Turn the pen on and write anywhere on the page with a finger or Apple Pencil.</span><span class="go">pen →</span></button>'+
      '<button data-act="try" data-n="3"><span class="num">3</span><span>In the clearing, circle a thought that\'s real and send it to this week.</span><span class="go">clearing →</span></button></div>'+
    '<div class="toc"><div class="eyebrow" style="padding-bottom:6px">what\'s in the story</div>'+toc.map(function(t){return '<button data-act="view" data-v="'+t[3]+'"><span class="num">'+t[0]+'</span><span class="t">'+t[1]+'</span><span class="s">'+t[2]+'</span></button>'}).join("")+'</div>'+
-   '<div class="lbl">dated · weekly · hyperlinked · aug 2026 – jul 2027</div>'+
+   '<div class="lbl">dated · weekly · hyperlinked · '+RANGE_LABEL+'</div>'+
    '<div id="cover-actions" class="row" style="justify-content:center;min-height:0"></div>'+
    '<div class="confirm" id="reset">'+(S._confirm?'<span class="voice">clear every page?</span><button class="btn copper" data-act="reset-yes">clear</button><button class="btn line-btn" data-act="reset-no">keep</button>':'<button class="btn line-btn" data-act="reset-ask">start fresh</button>')+'</div>'+
   '</div>';
 };
 V.method=function(){
-  var st=[["storylines","Write the ending first. One sentence about where something ends up. Three, because three stories moving beat ten standing still."],["chapters","Make dreams calendar-sized. Work each ending backward into five chapters, each with a date. Chapter one is always small enough to start this week."],["the cascade","Your dream, connected to next Tuesday. Each month gets one goal. Each week gets three things you will get done, usually a piece of that goal."],["rhythms","A habit tracker with no guilt in it. Six habits at most, a dot a day, no streaks. At month's end, one question: what does the pattern say?"],["the margin","A mood tracker in your own voice. One line a day. A word is enough."],["wins & gratitude","A win goes on the week you won it. Thanks goes on the day it happened."],["the re-read","Ten minutes at month's end: wins, lessons, thanks, and next month's one goal."],["the clearing & the archive","A brain-dump page that routes what's real into your week, and storage for projects, trips, books, savings and appointments."]];
+  var st=[["storylines","Write the ending first. One sentence about where something ends up. Three, because three stories moving beat ten standing still."],["chapters","Make dreams calendar-sized. Work each ending backward into five chapters, each with a date. Chapter one is always small enough to start this week."],["the cascade","Your dream, connected to next Tuesday. Each month gets one goal. Each week gets three things you will get done, usually a piece of that goal."],["daily habits","The small things that make you better, tracked with no guilt in it. Six habits at most, a dot a day, no streaks. At month's end, one question: what does the pattern say?"],["the margin","A mood tracker in your own voice. One line a day. A word is enough."],["wins & gratitude","A win goes on the week you won it. Thanks goes on the day it happened."],["the re-read","Ten minutes at month's end: wins, lessons, thanks, and next month's one goal."],["the clearing & the archive","A brain-dump page that routes what's real into your week, and storage for projects, trips, books, savings and appointments."]];
   return '<div class="stack"><div><div class="eyebrow">the system in ninety seconds</div><h1>the method</h1></div><div class="steps">'+st.map(function(s,i){return '<div class="step"><span class="num" style="font-size:18px">'+(i+1)+'</span><div><h3>'+s[0]+'</h3><p>'+s[1]+'</p></div></div>'}).join("")+'</div>'+
   '<div class="sage voice" style="text-align:center;color:var(--ink)">none of this asks for more discipline. it asks for less memory.</div>'+
   '<div class="cardp"><div class="eyebrow">the pencil in the margin</div><p style="margin:6px 0 0;max-width:62ch">The planner has a quiet companion that only writes in pencil, in the margin. It never opens a window, shows two notes at most, and a dismissed note never comes back. Write <em>dentist tues 3</em> on a day page and watch the margin. The pencil switch at the top turns it off entirely.</p></div></div>';
@@ -179,7 +196,7 @@ V.year=function(){
      '<div class="lbl">the ending</div><input class="field under" id="end'+i+'" value="'+esc(s.end)+'" placeholder="where this story finishes" data-path="year.stories.'+i+'.end">'+
      s.ch.map(function(c,j){return '<div class="line'+(c.done?" done":"")+'"><input type="checkbox" class="box" aria-label="chapter done" '+(c.done?"checked":"")+' data-act="toggle" data-path="year.stories.'+i+'.ch.'+j+'.done"><span class="voice" style="flex:none;font-size:13px">ch '+(j+1)+'</span><input type="text" id="ch'+i+'_'+j+'" value="'+esc(c.t)+'" placeholder="'+(j===0?"small enough to start this week":"")+'" data-path="year.stories.'+i+'.ch.'+j+'.t"><input type="date" id="cd'+i+'_'+j+'" style="border:0;background:transparent;color:var(--copper);font-size:12px;max-width:128px" value="'+esc(c.date)+'" data-path="year.stories.'+i+'.ch.'+j+'.date" aria-label="chapter date"></div>'}).join("")+'</div>';
   }).join("");
-  return '<div class="stack"><div class="head"><div><div class="eyebrow">aug 2026 – jul 2027</div><h1>the year at a glance</h1></div></div>'+
+  return '<div class="stack"><div class="head"><div><div class="eyebrow">'+RANGE_LABEL+'</div><h1>the year at a glance</h1></div></div>'+
    '<div class="sage"><div class="lbl">this year, above all:</div><input class="field under" id="above" value="'+esc(y.above)+'" data-path="year.above"></div>'+
    '<div class="years">'+cals+'</div><div><div class="eyebrow">storylines</div><p class="voice" style="margin:2px 0 0">write the ending first.</p></div>'+st+'</div>';
 };
@@ -194,7 +211,7 @@ V.month=function(){
   return '<div class="stack"><div class="head"><h1>'+MFULL[+p[1]-1]+' <span class="num" style="font-size:20px;font-style:normal">'+p[0]+'</span></h1><div class="nav"><button class="btn line-btn" data-act="view" data-v="reread">the re-read</button><button class="arrow" data-act="mstep" data-n="-1" aria-label="Previous month">‹</button><button class="arrow" data-act="mstep" data-n="1" aria-label="Next month">›</button></div></div>'+
    '<div class="sage"><div class="lbl">one goal, this month</div><input class="field under" id="goal" value="'+esc(mo.goal)+'" data-path="months.'+k+'.goal"></div>'+
    '<div><div class="eyebrow" style="margin-bottom:6px">the days</div><div class="cal">'+g+'</div></div>'+
-   '<div><div class="eyebrow">rhythms</div><p class="voice" style="margin:2px 0 8px">six habits max. a dot a day. no streaks.</p><div class="rh">'+rh+'</div></div>'+
+   '<div><div class="eyebrow">daily habits</div><p class="voice" style="margin:2px 0 8px">the small things that make me better. a dot a day. no streaks.</p><div class="rh">'+rh+'</div></div>'+
    '<div><div class="eyebrow">the margin</div><p class="voice" style="margin:2px 0 4px">one line a day.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));column-gap:24px">'+mg+'</div></div></div>';
 };
 V.week=function(){
@@ -212,25 +229,34 @@ var pen={on:false,color:"ink",tool:"pen"};
 function inkColor(c){var cs=getComputedStyle(document.documentElement);if(c==="ink"||c==="#26324B")return cs.getPropertyValue("--ink").trim();if(c==="copper"||c==="#B5713D")return cs.getPropertyValue("--copper").trim();return c}
 var TRX=/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i;
 function timeOf(t){var m=TRX.exec(t||"");if(!m)return null;var h=+m[1];if(h<1||h>12)return null;var pm=m[3].toLowerCase()==="pm";var mins=(h%12+(pm?12:0))*60+(m[2]?+m[2]:0);return{label:h+(m[2]?":"+m[2]:"")+m[3].toLowerCase(),mins:mins}}
-function comingUp(from,n){var out=[];for(var i=0;i<n;i++){var d=add(from,i),x=S.days[d];if(!x||!x.lines)continue;x.lines.forEach(function(l){var tm=!l.done&&timeOf(l.t);if(tm)out.push({d:d,tm:tm,t:l.t.replace(TRX,"").replace(/^[\s·\-–]+|[\s·\-–]+$/g,"")||"appointment"})})}
+function apptMins(a){var m=/^(\d{2}):(\d{2})$/.exec(a&&a.time||"");return m?(+m[1])*60+(+m[2]):null}
+function apptLabel(a){var v=apptMins(a);if(v==null)return "";var h=Math.floor(v/60),mm=v%60,pm=h>=12,h12=h%12||12;return h12+(mm?":"+pad(mm):"")+(pm?"pm":"am")}
+function apptOrder(list){return list.map(function(a,i){return i}).sort(function(i,j){var a=apptMins(list[i]),b=apptMins(list[j]);if(a==null&&b==null)return i-j;if(a==null)return 1;if(b==null)return -1;return a-b||i-j})}
+function comingUp(from,n){var out=[];for(var i=0;i<n;i++){var d=add(from,i),x=S.days[d];if(!x)continue;x.lines=x.lines||[];x.lines.forEach(function(l){var tm=!l.done&&timeOf(l.t);if(tm)out.push({d:d,tm:tm,t:l.t.replace(TRX,"").replace(/^[\s·\-–]+|[\s·\-–]+$/g,"")||"appointment"})});
+    (x.appts||[]).forEach(function(a){var v=apptMins(a);if(v!=null&&(a.what||a.where))out.push({d:d,tm:{label:apptLabel(a),mins:v},t:(a.what||"appointment")+(a.where?" · "+a.where:"")})})}
   out.sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:a.tm.mins-b.tm.mins});return out}
 V.day=function(){
   var c=S.cursor,d=day(c),dt=parse(c),k=ymOf(c);
   var lines=d.lines.map(function(l,i){return lineHTML("days."+c+".lines",l,i,"",'add')}).join("");
+  var ap=apptOrder(d.appts).map(function(i){var a=d.appts[i],base="days."+c+".appts."+i;return '<div class="appt"><input type="time" class="ap-t" id="ap_'+i+'_t" value="'+esc(a.time||"")+'" data-path="'+base+'.time" aria-label="Time">'+
+    '<div class="ap-w"><input type="text" id="ap_'+i+'_w" value="'+esc(a.what||"")+'" placeholder="what" data-path="'+base+'.what" aria-label="Appointment"><input type="text" class="ap-where" id="ap_'+i+'_l" value="'+esc(a.where||"")+'" placeholder="where" data-path="'+base+'.where" aria-label="Location"></div>'+
+    '<button class="x" data-act="line-del" data-path="days.'+c+'.appts" data-i="'+i+'" aria-label="Remove appointment">✕</button></div>'}).join("");
   var hb=S.habits.map(function(h){return '<button class="hb'+(d.habits[h]?" on":"")+'" data-act="habit" data-d="'+c+'" data-h="'+esc(h)+'" aria-pressed="'+(!!d.habits[h])+'"><i></i>'+esc(h)+'</button>'}).join("");
   var sug=S._sug?'<div class="suggest"><div class="row"><span class="eyebrow">a draft of today</span><button class="x" style="margin-left:auto" data-act="sug-close" aria-label="Close">✕</button></div>'+
     (S._sug.length?S._sug.map(function(s,i){return '<label><input type="checkbox" class="box" data-sug="'+i+'" checked>'+esc(s)+'</label>'}).join("")+'<div class="row"><button class="btn copper" data-act="sug-add">add ticked</button></div>':'<p class="voice" style="margin:0">nothing to draft from yet. that\'s fine.</p>')+'</div>':"";
   return '<div class="stack"><div class="head dayhead"><span class="big">'+pad(dt.getDate())+'</span><div><button class="mo" data-act="month" data-k="'+k+'">'+MFULL[dt.getMonth()]+'</button><div class="lbl">'+WD[wdi(c)]+(c===TODAY?" · today":"")+'</div></div><div class="nav"><button class="arrow" data-act="dstep" data-n="-1" aria-label="Previous day">‹</button><button class="arrow" data-act="dstep" data-n="1" aria-label="Next day">›</button></div></div>'+
-   '<div><div class="eyebrow">the plot — what today turns on</div><input class="field under" id="plot" value="'+esc(d.plot)+'" data-path="days.'+c+'.plot"></div>'+
+   '<div><div class="eyebrow">today’s one goal</div><input class="field under" id="plot" value="'+esc(d.plot)+'" placeholder="the one thing i have to complete today" data-path="days.'+c+'.plot" aria-label="Today’s one goal"></div>'+
    '<div class="two"><div class="paper stack" id="paper" style="gap:6px"><div class="row" style="justify-content:space-between"><span class="eyebrow">today</span><span class="penbar"><button class="pill ghost" data-act="pen" aria-pressed="'+pen.on+'">✎ pen '+(pen.on?"on":"off")+'</button>'+
      (pen.on?'<button class="swatch" style="background:var(--ink)" data-act="pencolor" data-c="ink" aria-label="Navy ink" aria-pressed="'+(pen.tool==="pen"&&pen.color==="ink")+'"></button><button class="swatch" style="background:var(--copper)" data-act="pencolor" data-c="copper" aria-label="Copper ink" aria-pressed="'+(pen.tool==="pen"&&pen.color==="copper")+'"></button>'+
        '<button class="pill ghost" data-act="eraser" aria-pressed="'+(pen.tool==="eraser")+'">eraser</button><button class="pill ghost" data-act="penundo"'+(d.strokes.length?'':' disabled')+'>undo</button>'+
        (S._clearInk?'<button class="pill" data-act="penclear-yes">clear all ink?</button><button class="pill ghost" data-act="penclear-no">keep</button>':'<button class="pill ghost" data-act="penclear">clear</button>'):'')+'</span></div>'+
      lines+addBar("days."+c+".lines")+
      '<div style="min-height:150px"></div><canvas class="ink'+(pen.on?" on":"")+'" id="ink" aria-label="Handwriting area"></canvas></div>'+
-   '<div class="stack"><button class="btn line-btn" data-act="suggest" style="align-self:flex-start">draft my day</button>'+sug+
+   '<div class="stack"><div><div class="eyebrow">schedule</div><p class="voice" style="margin:2px 0 4px">appointments, with a time and a place.</p>'+ap+
+       '<button class="ap-add" data-act="appt-add" data-d="'+c+'">+ add an appointment</button></div>'+
+     '<button class="btn line-btn" data-act="suggest" style="align-self:flex-start">draft my day</button>'+sug+
      (function(){var u=comingUp(c,7);if(!u.length)return "";return '<div><div class="eyebrow">coming up</div><div class="up">'+u.slice(0,6).map(function(x){return '<button data-act="day" data-d="'+x.d+'"><span class="wd">'+(x.d===c?"today":(x.d===add(c,1)?"tomorrow":DSHORT[wdi(x.d)]+" "+parse(x.d).getDate()))+'</span><span class="tm">'+x.tm.label+'</span><span class="tx">'+esc(x.t)+'</span></button>'}).join("")+'</div></div>'})()+
-     '<div><div class="eyebrow" style="margin-bottom:8px">rhythms</div><div class="habits">'+hb+'</div></div>'+
+     '<div><div class="eyebrow">daily habits</div><p class="voice" style="margin:2px 0 8px">the small things that make me better. tap when done.</p><div class="habits">'+hb+'</div></div>'+
      '<div><div class="eyebrow">grateful for</div>'+d.grat.map(function(g,i){return '<div class="line"><input type="text" id="gr'+i+'" value="'+esc(g)+'" data-path="days.'+c+'.grat.'+i+'"></div>'}).join("")+'</div>'+
      '<div><div class="eyebrow">the margin</div><div class="line"><input type="text" id="dm" placeholder="today, in a word" value="'+esc(month(k).margin[dt.getDate()]||"")+'" data-path="months.'+k+'.margin.'+dt.getDate()+'"></div></div></div></div></div>';
 };
@@ -267,7 +293,7 @@ V.search=function(){
   var q=(S._q||"").trim().toLowerCase(),hits=[];
   function hit(where,text,act,attrs){if(text&&String(text).toLowerCase().indexOf(q)>=0)hits.push({w:where,t:String(text),a:act,x:attrs})}
   if(q.length>=2){
-    Object.keys(S.days).sort().forEach(function(ds){var x=S.days[ds],w=fmtShort(ds);hit(w+" · plot",x.plot,"day",'data-d="'+ds+'"');(x.lines||[]).forEach(function(l){hit(w,l.t,"day",'data-d="'+ds+'"')});(x.grat||[]).forEach(function(g){hit(w+" · thanks",g,"day",'data-d="'+ds+'"')})});
+    Object.keys(S.days).sort().forEach(function(ds){var x=S.days[ds],w=fmtShort(ds);hit(w+" · goal",x.plot,"day",'data-d="'+ds+'"');(x.appts||[]).forEach(function(a){hit(w+" · schedule",[a.what,a.where].filter(Boolean).join(" · "),"day",'data-d="'+ds+'"')});(x.lines||[]).forEach(function(l){hit(w,l.t,"day",'data-d="'+ds+'"')});(x.grat||[]).forEach(function(g){hit(w+" · thanks",g,"day",'data-d="'+ds+'"')})});
     Object.keys(S.weeks).sort().forEach(function(w){var x=S.weeks[w];(x.willdo||[]).forEach(function(l){hit("week of "+fmtShort(w).slice(4),l.t,"day",'data-d="'+w+'" data-to="week"')});hit("win · "+fmtShort(w).slice(4),x.win,"day",'data-d="'+w+'" data-to="week"')});
     Object.keys(S.months).sort().forEach(function(k){var x=S.months[k],mn=MFULL[+k.slice(5)-1];hit(mn+" · goal",x.goal,"month",'data-k="'+k+'"');Object.keys(x.margin||{}).forEach(function(d){hit(mn+" "+d+" · margin",x.margin[d],"month",'data-k="'+k+'"')})});
     year().stories.forEach(function(s,i){hit("storyline "+(i+1),s.end,"view",'data-v="year"');s.ch.forEach(function(c){hit("storyline "+(i+1)+" · chapter",c.t,"view",'data-v="year"')})});
@@ -420,7 +446,8 @@ document.addEventListener("click",function(e){
     case "list-del-yes":S.lists.splice(+b.dataset.i,1);S._delList=null;render();break;
     case "list-del-no":S._delList=null;render();break;
     case "list-clear":var LL=S.lists[+b.dataset.i];LL.items=LL.items.filter(function(x){return !x.done});render();break;
-    case "line-del":getPath(b.dataset.path).splice(+b.dataset.i,1);render();break;
+    case "appt-add":var dd=day(b.dataset.d);dd.appts.push({time:"",what:"",where:""});save();render("ap_"+(dd.appts.length-1)+"_t");break;
+    case "line-del":getPath(b.dataset.path).splice(+b.dataset.i,1);save();render();break;
     case "pencil":S.pencil=!S.pencil;render();break;
     case "mark-ok":case "mark-no":var ms=document.getElementById("marks")._marks||[],m=ms[+b.dataset.i];if(!m)break;S.dismissed.push(m.id);if(a==="mark-ok"&&m.accept)m.accept();render();break;
     case "pen":pen.on=!pen.on;render();break;
@@ -437,7 +464,7 @@ document.addEventListener("click",function(e){
     case "ar-del":arc(S.archiveTab).splice(+b.dataset.i,1);render();break;
     case "reset-ask":S._confirm=true;render();break;
     case "reset-no":S._confirm=false;render();break;
-    case "reset-yes":var keep=S.owner;S=blank();S.owner=keep;save();persist();render();break;
+    case "reset-yes":var keep=S.owner;S=blank();S.owner=keep;fitRange();save();persist();render();break;
   }
 });
 var sw=null;
@@ -454,10 +481,13 @@ document.addEventListener("keydown",function(e){
   else if(en==="arcnew"&&t.value.trim()){arc(S.archiveTab).push({t:t.value.trim(),done:false});render("arnew")}
   else if(en==="arc"){render()}
 });
+document.addEventListener("focusout",function(e){var t=e.target;if(!t.classList||!t.classList.contains("ap-t")||S.view!=="day")return;
+  var want=apptOrder(day(S.cursor).appts).join(","),have=[].map.call(document.querySelectorAll(".appt .ap-t"),function(n){return n.id.split("_")[1]}).join(",");
+  if(want!==have){var to=e.relatedTarget&&e.relatedTarget.id;render(to||undefined)}});
 window.addEventListener("pagehide",function(){persist();if(window.sync)window.sync.flush()});
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"){persist();if(window.sync)window.sync.flush()}else if(window.sync&&window.sync.user())window.sync.pull().catch(function(){})});
 /* ---------- sync (only when app/config.js holds real Supabase values) ---------- */
-window.applyPlannerState=function(st){if(!st||typeof st!=="object")return;var kv=S.view,kc=S.cursor;S=Object.assign(blank(),st);if(kv){S.view=kv;S.cursor=kc}S._sug=null;S._confirm=false;S._clearInk=false;S._q="";S._delList=null;S._todoOpen=false;save({fromSync:true});persist();render()};
+window.applyPlannerState=function(st){if(!st||typeof st!=="object")return;var kv=S.view,kc=S.cursor;S=Object.assign(blank(),st);if(kv){S.view=kv;S.cursor=kc}fitRange();S._sug=null;S._confirm=false;S._clearInk=false;S._q="";S._delList=null;S._todoOpen=false;save({fromSync:true});persist();render()};
 window.getPlannerState=function(){return S};
 window.addEventListener("dayscript-sync-ready",function(){
   /* config.js is a module script and can finish loading after sync.js does: wait for it rather than silently leaving sync off */
@@ -505,7 +535,7 @@ function welcome(){
   document.body.appendChild(bg);
   function done(sample){
     var who=name.value.trim().slice(0,40);
-    S=sample?seed():blank();S.owner=who;S=Object.assign(blank(),S);S._sug=null;S._confirm=false;S._clearInk=false;S._q="";S._delList=null;S._todoOpen=false;
+    S=sample?seed():blank();S.owner=who;S=Object.assign(blank(),S);fitRange();S._sug=null;S._confirm=false;S._clearInk=false;S._q="";S._delList=null;S._todoOpen=false;
     try{localStorage.setItem("dayscript.welcomed","1")}catch(e){}
     save();persist();bg.remove();render();window.scrollTo(0,0);
   }
