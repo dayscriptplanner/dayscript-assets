@@ -18,9 +18,9 @@
  */
 (function () {
   var here = document.currentScript && document.currentScript.src
-    ? document.currentScript.src.replace(/[^/]*$/, '')
+    ? document.currentScript.src.replace(/[^/]*$/, '')  // the folder; any ?v= on this file's own address is dropped with the file name
     : './';
-  var p = import(here + 'sync.js').then(function (m) {
+  var p = import(here + 'sync.js?v=3').then(function (m) {
     window.createSync = m.createSync;
     window.dispatchEvent(new Event('dayscript-sync-ready'));
     return m;

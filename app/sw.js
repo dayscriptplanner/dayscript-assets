@@ -10,8 +10,10 @@
  *     Cloudflare tells browsers to keep files for four hours unless told otherwise, and
  *     that left people on an old planner after an update.
  */
-const CACHE = 'dayscript-shell-v2';
-const SHELL = ['/planner', '/planner.js', '/config.js', '/sync-ui.js', '/sync.iife.js', '/sync.js',
+const CACHE = 'dayscript-shell-v3';
+// The ?v= matches the addresses planner.html asks for. It only exists to step past copies that browsers
+// stored before 2026-12-10, when Cloudflare was telling them to keep files for four hours.
+const SHELL = ['/planner', '/planner.js?v=3', '/config.js?v=3', '/sync-ui.js?v=3', '/sync.iife.js?v=3', '/sync.js?v=3',
   '/manifest.webmanifest', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
 const NETWORK_TIMEOUT_MS = 4000;
 
