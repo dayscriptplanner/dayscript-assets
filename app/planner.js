@@ -143,7 +143,9 @@ function marks(){
 }
 function fmtShort(s){var d=parse(s);return DSHORT[wdi(s)].toLowerCase()+" "+MFULL[d.getMonth()].slice(0,3)+" "+d.getDate()}
 var toastMsg="";
-function toast(t){toastMsg=t}
+var toastT=null;
+function toast(t){var el=document.getElementById("toast");if(!el){el=document.createElement("div");el.id="toast";el.className="toast";el.setAttribute("role","status");document.body.appendChild(el)}
+  el.textContent=t;el.classList.add("show");clearTimeout(toastT);toastT=setTimeout(function(){el.classList.remove("show")},3200)}
 function renderMarks(){
   var el=document.getElementById("marks");if(!el)return;
   var ms=marks();
@@ -240,6 +242,28 @@ function timeOf(t){var m=TRX.exec(t||"");if(!m)return null;var h=+m[1];if(h<1||h
 function apptMins(a){var m=/^(\d{2}):(\d{2})$/.exec(a&&a.time||"");return m?(+m[1])*60+(+m[2]):null}
 function apptLabel(a){var v=apptMins(a);if(v==null)return "";var h=Math.floor(v/60),mm=v%60,pm=h>=12,h12=h%12||12;return h12+(mm?":"+pad(mm):"")+(pm?"pm":"am")}
 function apptOrder(list){return list.map(function(a,i){return i}).sort(function(i,j){var a=apptMins(list[i]),b=apptMins(list[j]);if(a==null&&b==null)return i-j;if(a==null)return 1;if(b==null)return -1;return a-b||i-j})}
+/* A calendar file (.ics) for one appointment: local time, one hour long, an alert 30 minutes before.
+   Nothing is sent anywhere; the file is made on this device and handed to the device's own calendar. */
+function icsText(v){return String(v||"").replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\r?\n/g,"\\n")}
+function apptICS(ds,a){
+  var v=apptMins(a);if(v==null)return null;
+  var st=parse(ds);st.setHours(Math.floor(v/60),v%60,0,0);var en=new Date(st.getTime()+60*60000),now=new Date();
+  var loc=function(d){return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+"T"+pad(d.getHours())+pad(d.getMinutes())+"00"};
+  var utc=function(d){return d.getUTCFullYear()+pad(d.getUTCMonth()+1)+pad(d.getUTCDate())+"T"+pad(d.getUTCHours())+pad(d.getUTCMinutes())+pad(d.getUTCSeconds())+"Z"};
+  var uid=(window.crypto&&crypto.randomUUID?crypto.randomUUID():String(now.getTime())+Math.random().toString(36).slice(2))+"@dayscriptplanner.org";
+  var title=a.what||"appointment";
+  var L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//DayScript//Planner//EN","CALSCALE:GREGORIAN","METHOD:PUBLISH","BEGIN:VEVENT","UID:"+uid,"DTSTAMP:"+utc(now),"DTSTART:"+loc(st),"DTEND:"+loc(en),"SUMMARY:"+icsText(title)];
+  if(a.where)L.push("LOCATION:"+icsText(a.where));
+  L.push("BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+icsText(title),"TRIGGER:-PT30M","END:VALARM","END:VEVENT","END:VCALENDAR");
+  return L.join("\r\n")+"\r\n";
+}
+function saveICS(ds,a){
+  var txt=apptICS(ds,a);if(!txt)return false;
+  var name=(a.what||"appointment").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,40)||"appointment";
+  var url=URL.createObjectURL(new Blob([txt],{type:"text/calendar;charset=utf-8"})),link=document.createElement("a");
+  link.href=url;link.download=name+".ics";document.body.appendChild(link);link.click();link.remove();setTimeout(function(){URL.revokeObjectURL(url)},60000);
+  return true;
+}
 function comingUp(from,n,skipFirstAppts){var out=[];for(var i=0;i<n;i++){var d=add(from,i),x=S.days[d];if(!x)continue;x.lines=x.lines||[];x.lines.forEach(function(l){var tm=!l.done&&timeOf(l.t);if(tm)out.push({d:d,tm:tm,t:l.t.replace(TRX,"").replace(/^[\s·\-–]+|[\s·\-–]+$/g,"")||"appointment"})});
     if(!(skipFirstAppts&&i===0))(x.appts||[]).forEach(function(a){var v=apptMins(a);if(v!=null&&(a.what||a.where))out.push({d:d,tm:{label:apptLabel(a),mins:v},t:(a.what||"appointment")+(a.where?" · "+a.where:"")})})}
   out.sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:a.tm.mins-b.tm.mins});return out}
@@ -270,7 +294,8 @@ V.day=function(){
       lo.map(function(o){return '<div class="lo-row"><div class="lo-t">'+(o.l.t?esc(o.l.t):'<i>a handwritten line</i>')+'<span class="lbl">'+fmtShort(o.d)+'</span></div><button class="pill" data-act="lo-move" data-d="'+o.d+'" data-i="'+o.i+'">move to today</button><button class="pill ghost" data-act="lo-drop" data-d="'+o.d+'" data-i="'+o.i+'">let it go</button></div>'}).join("")+'</div>':'')+'</div>'}
   var ap=apptOrder(d.appts).map(function(i){var a=d.appts[i],base="days."+c+".appts."+i;return '<div class="appt"><input type="time" class="ap-t" id="ap_'+i+'_t" value="'+esc(a.time||"")+'" data-path="'+base+'.time" aria-label="Time">'+
     '<div class="ap-w"><input type="text" id="ap_'+i+'_w" value="'+esc(a.what||"")+'" placeholder="what" data-path="'+base+'.what" aria-label="Appointment"><input type="text" class="ap-where" id="ap_'+i+'_l" value="'+esc(a.where||"")+'" placeholder="where" data-path="'+base+'.where" aria-label="Location"></div>'+
-    '<button class="x" data-act="line-del" data-path="days.'+c+'.appts" data-i="'+i+'" aria-label="Remove appointment">✕</button></div>'}).join("");
+    '<div class="ap-acts"><button class="x ap-bell" data-act="appt-cal" data-d="'+c+'" data-i="'+i+'" aria-label="Add to my calendar with a reminder" title="Add to my calendar with a reminder"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2a3.6 3.6 0 0 0-3.6 3.6c0 3-1.4 4.1-1.4 4.9h10c0-.8-1.4-1.9-1.4-4.9A3.6 3.6 0 0 0 8 2.2Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M6.6 12.6a1.5 1.5 0 0 0 2.8 0" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>'+
+    '<button class="x" data-act="line-del" data-path="days.'+c+'.appts" data-i="'+i+'" aria-label="Remove appointment">✕</button></div></div>'}).join("");
   var hb=S.habits.map(function(h){return '<button class="hb'+(d.habits[h]?" on":"")+'" data-act="habit" data-d="'+c+'" data-h="'+esc(h)+'" aria-pressed="'+(!!d.habits[h])+'"><i></i>'+esc(h)+'</button>'}).join("");
   var sug=S._sug?'<div class="suggest"><div class="row"><span class="eyebrow">a draft of today</span><button class="x" style="margin-left:auto" data-act="sug-close" aria-label="Close">✕</button></div>'+
     (S._sug.length?S._sug.map(function(s,i){return '<label><input type="checkbox" class="box" data-sug="'+i+'" checked>'+esc(s)+'</label>'}).join("")+'<div class="row"><button class="btn copper" data-act="sug-add">add ticked</button></div>':'<p class="voice" style="margin:0">nothing to draft from yet. that\'s fine.</p>')+'</div>':"";
@@ -282,7 +307,7 @@ V.day=function(){
        (S._clearInk?'<button class="pill" data-act="penclear-yes">clear all ink?</button><button class="pill ghost" data-act="penclear-no">keep</button>':'<button class="pill ghost" data-act="penclear">clear</button>'):'')+'</span></div>'+
      loHTML+lines+addBar("days."+c+".lines")+
      (pen.on||d.strokes.length?'<div style="min-height:150px"></div>':'')+'<canvas class="ink'+(pen.on?" on":"")+'" id="ink" aria-label="Handwriting area"></canvas></div>'+
-   '<div class="stack"><div><div class="eyebrow">schedule</div><p class="voice" style="margin:2px 0 4px">appointments, with a time and a place.</p>'+ap+
+   '<div class="stack"><div><div class="eyebrow">schedule</div><p class="voice" style="margin:2px 0 4px">appointments, with a time and a place. tap the bell to add one to your calendar with a reminder.</p>'+ap+
        '<button class="ap-add" data-act="appt-add" data-d="'+c+'">+ add an appointment</button></div>'+
      '<button class="btn line-btn" data-act="suggest" style="align-self:flex-start">draft my day</button>'+sug+
      (function(){var u=comingUp(c,7,true);if(!u.length)return "";return '<div><div class="eyebrow">coming up</div><div class="up">'+u.slice(0,6).map(function(x){return '<button data-act="day" data-d="'+x.d+'"><span class="wd">'+(x.d===c?"today":(x.d===add(c,1)?"tomorrow":DSHORT[wdi(x.d)]+" "+parse(x.d).getDate()))+'</span><span class="tm">'+x.tm.label+'</span><span class="tx">'+esc(x.t)+'</span></button>'}).join("")+'</div></div>'})()+
@@ -486,6 +511,8 @@ document.addEventListener("click",function(e){
     case "hab-cancel":S._habAdd=false;render();break;
     case "hab-edit":S._habEdit=!S._habEdit;S._habAdd=false;render();break;
     case "hab-del":S.habits=S.habits.filter(function(h){return h!==b.dataset.h});if(!S.habits.length)S._habEdit=false;render();break;
+    case "appt-cal":var ca=day(b.dataset.d).appts[+b.dataset.i];if(!ca)break;
+      if(apptMins(ca)==null){toast("add a time first")}else if(saveICS(b.dataset.d,ca)){toast("calendar file ready. open it to save the reminder.")}render();break;
     case "appt-add":var dd=day(b.dataset.d);dd.appts.push({time:"",what:"",where:""});save();render("ap_"+(dd.appts.length-1)+"_t");break;
     case "line-del":getPath(b.dataset.path).splice(+b.dataset.i,1);save();render();break;
     case "pencil":S.pencil=!S.pencil;render();break;

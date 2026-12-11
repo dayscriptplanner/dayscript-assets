@@ -302,6 +302,12 @@ textarea.grow{display:block;resize:none;overflow:hidden;font:inherit;font-size:1
 @media (max-width:420px){.lo-row{grid-template-columns:1fr 1fr}.lo-t{grid-column:1/-1}}
 .bp-quiet{margin:0;font-size:13px;color:var(--label);line-height:1.6}
 .bp-quiet button{background:none;border:0;padding:0;font:inherit;color:var(--copper);text-decoration:underline;cursor:pointer}
+.ap-acts{display:flex;align-items:center;gap:2px}
+.ap-bell{color:var(--copper);display:inline-flex;padding:6px;cursor:pointer}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,16px);max-width:calc(100vw - 32px);background:var(--ink);color:var(--paper);
+  font-family:var(--display);font-style:italic;font-size:14.5px;line-height:1.35;padding:10px 18px;border-radius:99px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:90;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
 
 </head>
