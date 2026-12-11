@@ -239,8 +239,17 @@ var pen={on:false,color:"ink",tool:"pen"};
 function inkColor(c){var cs=getComputedStyle(document.documentElement);if(c==="ink"||c==="#26324B")return cs.getPropertyValue("--ink").trim();if(c==="copper"||c==="#B5713D")return cs.getPropertyValue("--copper").trim();return c}
 var TRX=/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i;
 function timeOf(t){var m=TRX.exec(t||"");if(!m)return null;var h=+m[1];if(h<1||h>12)return null;var pm=m[3].toLowerCase()==="pm";var mins=(h%12+(pm?12:0))*60+(m[2]?+m[2]:0);return{label:h+(m[2]?":"+m[2]:"")+m[3].toLowerCase(),mins:mins}}
-function apptMins(a){var m=/^\s*(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?\s*$/.exec(a&&a.time||"");if(!m)return null;var h=+m[1],mm=+m[2];return h<24&&mm<60?h*60+mm:null}
+/* Reads a time however it was entered: "15:15", "15:15:00", "3:15 pm", "3pm", "3.15p", "315pm", "1515", "noon".
+   Browsers that have no time picker show a plain box, so people type it their own way. */
+function apptMins(a){var t=String(a&&a.time||"").trim().toLowerCase().replace(/\./g,":").replace(/\s+/g," ");if(!t)return null;
+  if(t==="noon")return 720;if(t==="midnight")return 0;
+  var m=/^(\d{1,2})(?::?(\d{2}))?(?::\d{2}(?::\d+)?)?\s*(a|am|a:m:?|p|pm|p:m:?)?$/.exec(t);if(!m)return null;
+  var h=+m[1],mm=m[2]?+m[2]:0,ap=m[3]?m[3].charAt(0):"";
+  if(ap){if(h<1||h>12)return null;if(ap==="p"&&h<12)h+=12;if(ap==="a"&&h===12)h=0}
+  else if(m[1].length===1&&h>=1&&h<=6)h+=12;
+  return h<24&&mm<60?h*60+mm:null}
 function apptLabel(a){var v=apptMins(a);if(v==null)return "";var h=Math.floor(v/60),mm=v%60,pm=h>=12,h12=h%12||12;return h12+(mm?":"+pad(mm):"")+(pm?"pm":"am")}
+function apptShow(a){var v=apptMins(a);if(v==null)return String(a&&a.time||"");var h=Math.floor(v/60),mm=v%60;return (h%12||12)+":"+pad(mm)+(h>=12?" pm":" am")}
 function apptOrder(list){return list.map(function(a,i){return i}).sort(function(i,j){var a=apptMins(list[i]),b=apptMins(list[j]);if(a==null&&b==null)return i-j;if(a==null)return 1;if(b==null)return -1;return a-b||i-j})}
 /* A calendar file (.ics) for one appointment: local time, one hour long, an alert 30 minutes before.
    Nothing is sent anywhere; the file is made on this device and handed to the device's own calendar. */
@@ -292,7 +301,7 @@ V.day=function(){
   if(lo.length){loHTML='<div class="lo"><button class="lo-btn" data-act="lo-open" aria-expanded="'+(!!S._lo)+'">'+lo.length+' left over<span aria-hidden="true">'+(S._lo?" ✕":" →")+'</span></button>'+
     (S._lo?'<div class="lo-panel"><div class="row" style="justify-content:space-between;align-items:baseline"><span class="voice">not finished in the last week.</span>'+(lo.length>1?'<button class="ap-add" style="padding:0" data-act="lo-all">move all to today</button>':'')+'</div>'+
       lo.map(function(o){return '<div class="lo-row"><div class="lo-t">'+(o.l.t?esc(o.l.t):'<i>a handwritten line</i>')+'<span class="lbl">'+fmtShort(o.d)+'</span></div><button class="pill" data-act="lo-move" data-d="'+o.d+'" data-i="'+o.i+'">move to today</button><button class="pill ghost" data-act="lo-drop" data-d="'+o.d+'" data-i="'+o.i+'">let it go</button></div>'}).join("")+'</div>':'')+'</div>'}
-  var ap=apptOrder(d.appts).map(function(i){var a=d.appts[i],base="days."+c+".appts."+i;return '<div class="appt"><input type="time" class="ap-t" id="ap_'+i+'_t" value="'+esc(a.time||"")+'" data-path="'+base+'.time" aria-label="Time">'+
+  var ap=apptOrder(d.appts).map(function(i){var a=d.appts[i],base="days."+c+".appts."+i;return '<div class="appt"><input type="text" class="ap-t'+(a.time&&apptMins(a)==null?" bad":"")+'" id="ap_'+i+'_t" value="'+esc(apptShow(a))+'" data-path="'+base+'.time" aria-label="Time" placeholder="time" autocomplete="off" autocapitalize="off" spellcheck="false">'+
     '<div class="ap-w"><input type="text" id="ap_'+i+'_w" value="'+esc(a.what||"")+'" placeholder="what" data-path="'+base+'.what" aria-label="Appointment"><input type="text" class="ap-where" id="ap_'+i+'_l" value="'+esc(a.where||"")+'" placeholder="where" data-path="'+base+'.where" aria-label="Location"></div>'+
     '<div class="ap-acts"><button class="x ap-bell" data-act="appt-cal" data-d="'+c+'" data-i="'+i+'" aria-label="Add to my calendar with a reminder" title="Add to my calendar with a reminder"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2a3.6 3.6 0 0 0-3.6 3.6c0 3-1.4 4.1-1.4 4.9h10c0-.8-1.4-1.9-1.4-4.9A3.6 3.6 0 0 0 8 2.2Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M6.6 12.6a1.5 1.5 0 0 0 2.8 0" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>'+
     '<button class="x" data-act="line-del" data-path="days.'+c+'.appts" data-i="'+i+'" aria-label="Remove appointment">✕</button></div></div>'}).join("");
@@ -512,8 +521,8 @@ document.addEventListener("click",function(e){
     case "hab-edit":S._habEdit=!S._habEdit;S._habAdd=false;render();break;
     case "hab-del":S.habits=S.habits.filter(function(h){return h!==b.dataset.h});if(!S.habits.length)S._habEdit=false;render();break;
     case "appt-cal":var ca=day(b.dataset.d).appts[+b.dataset.i];if(!ca)break;
-      var tb=document.getElementById("ap_"+b.dataset.i+"_t");if(tb&&tb.value&&tb.value!==ca.time){ca.time=tb.value;save()}
-      if(apptMins(ca)==null){toast("add a time first")}else if(saveICS(b.dataset.d,ca)){toast("calendar file ready. open it to save the reminder.")}render();break;
+      var tb=document.getElementById("ap_"+b.dataset.i+"_t");if(tb&&tb.value&&apptMins(ca)==null){ca.time=tb.value;save()}
+      if(apptMins(ca)==null){toast(ca.time?"i couldn\u2019t read \u201c"+ca.time+"\u201d as a time. try 3:00 pm":"type a time first, like 3:00 pm")}else if(saveICS(b.dataset.d,ca)){toast("calendar file ready. open it to save the reminder.")}render();break;
     case "appt-add":var dd=day(b.dataset.d);dd.appts.push({time:"",what:"",where:""});save();render("ap_"+(dd.appts.length-1)+"_t");break;
     case "line-del":getPath(b.dataset.path).splice(+b.dataset.i,1);save();render();break;
     case "pencil":S.pencil=!S.pencil;render();break;
@@ -551,9 +560,13 @@ document.addEventListener("keydown",function(e){
   else if(en==="arcnew"&&t.value.trim()){arc(S.archiveTab).push({t:t.value.trim(),done:false});render("arnew")}
   else if(en==="arc"){render()}
 });
+/* leaving a time box: store the time in one standard form, show it tidily ("3:00 pm"), and put the rows in time order */
 document.addEventListener("focusout",function(e){var t=e.target;if(!t.classList||!t.classList.contains("ap-t")||S.view!=="day")return;
-  var want=apptOrder(day(S.cursor).appts).join(","),have=[].map.call(document.querySelectorAll(".appt .ap-t"),function(n){return n.id.split("_")[1]}).join(",");
-  if(want!==have){var to=e.relatedTarget&&e.relatedTarget.id;render(to||undefined)}});
+  var list=day(S.cursor).appts,ap=list[+t.id.split("_")[1]];if(!ap)return;
+  var raw=t.value.trim(),v=apptMins({time:raw});ap.time=v==null?raw:pad(Math.floor(v/60))+":"+pad(v%60);
+  if(raw&&v==null)toast("i couldn\u2019t read \u201c"+raw+"\u201d as a time. try 3:00 pm");
+  var want=apptOrder(list).join(","),have=[].map.call(document.querySelectorAll(".appt .ap-t"),function(n){return n.id.split("_")[1]}).join(",");
+  if(want!==have||t.value!==apptShow(ap)||t.classList.contains("bad")!==(!!raw&&v==null)){var to=e.relatedTarget&&e.relatedTarget.id;save();render(to||undefined)}else save()});
 window.addEventListener("resize",growAll);
 window.addEventListener("pagehide",function(){persist();if(window.sync)window.sync.flush()});
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"){persist();if(window.sync)window.sync.flush()}else if(window.sync&&window.sync.user())window.sync.pull().catch(function(){})});

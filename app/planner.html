@@ -262,7 +262,9 @@ h2{font-family:var(--display);font-style:italic;font-weight:600;font-size:20px;m
 /* day page: schedule */
 .appt{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:start;border-bottom:1px solid var(--rule);padding:6px 0}
 .appt input{border:0;background:transparent;color:var(--ink);font:inherit;font-size:15px;padding:5px 0;min-width:0;width:100%}
-.appt .ap-t{width:auto;min-width:6.2em;color:var(--copper);font-weight:700;font-variant-numeric:tabular-nums}
+.appt .ap-t{width:5.4em;color:var(--copper);font-weight:700;font-variant-numeric:tabular-nums}
+.appt .ap-t::placeholder{font-weight:400}
+.appt .ap-t.bad{color:#a23f2b;text-decoration:underline wavy}
 .appt .ap-w{display:grid}
 .appt .ap-where{font-size:13px;color:var(--label);padding-top:0}
 .appt input::placeholder{color:var(--faint,#B4AD9E);font-style:italic}
